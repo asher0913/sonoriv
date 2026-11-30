@@ -18,7 +18,7 @@ func status(rate: Int, bitrate: Int, channels: Int) -> String {
 ''')
     subprocess.run(['/usr/bin/xcrun', 'swiftc', '-c', '-emit-localized-strings', '-emit-localized-strings-path', str(root),
                     str(source), '-o', str(root / 'status.o')], check=True)
-    file_list = root / 'Acouplet.SwiftFileList'
+    file_list = root / 'Sonoriv.SwiftFileList'
     file_list.write_text('"' + str(source) + '"\n')
     localizations.check_extraction(root, catalog)
     missing_key = '%@ kHz · %lld kb/s'
@@ -40,7 +40,7 @@ func status(rate: Int, bitrate: Int, channels: Int) -> String {
         raise AssertionError('Partial compiler extraction passed')
     metadata = root / 'metadata-only'
     metadata.mkdir()
-    (metadata / 'Acouplet.SwiftFileList').write_text('"' + str(source) + '"\n')
+    (metadata / 'Sonoriv.SwiftFileList').write_text('"' + str(source) + '"\n')
     (metadata / 'ExtractedAppShortcutsMetadata.stringsdata').write_text(json.dumps({
         'source': 'ExtractedAppShortcutsMetadata', 'tables': {}, 'version': 2,
     }))

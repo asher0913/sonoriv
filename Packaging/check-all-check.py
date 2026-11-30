@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory(prefix='acouplet-check-all-check-') as director
         else:
             raise AssertionError('Missing compiler extraction was accepted')
         assert len(commands) == 1
-        extraction = repo / '.build/check-all/Build/Intermediates.noindex/Acouplet.build/Debug/Acouplet.build/Objects-normal/arm64/Acouplet.SwiftFileList'
+        extraction = repo / '.build/check-all/Build/Intermediates.noindex/Acouplet.build/Debug/Acouplet.build/Objects-normal/arm64/Sonoriv.SwiftFileList'
         extraction.parent.mkdir(parents=True)
         extraction.touch()
         commands.clear()

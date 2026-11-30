@@ -61,7 +61,7 @@ def main():
     if summary['passedTests'] <= 0 or summary['failedTests'] != 0:
         raise ValueError('XCTest must execute passing tests with no failures. Results: ' + str(result))
     app = derived / 'Build/Products/Debug/Sonoriv.app'
-    extraction = list((derived / 'Build/Intermediates.noindex/Acouplet.build/Debug/Acouplet.build/Objects-normal').glob('*/Acouplet.SwiftFileList'))
+    extraction = list((derived / 'Build/Intermediates.noindex/Acouplet.build/Debug/Acouplet.build/Objects-normal').glob('*/Sonoriv.SwiftFileList'))
     if not extraction:
         raise ValueError('The test build did not produce the app compiler extraction files.')
     for file_list in extraction:

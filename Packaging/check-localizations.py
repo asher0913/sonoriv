@@ -58,8 +58,8 @@ def check_bundle(app, catalog, permission_catalog, audio_catalog):
 
 
 def check_extraction(directory, catalog):
-    file_list = directory / 'Acouplet.SwiftFileList'
-    assert file_list.is_file(), 'Pass the app build Objects-normal/<arch> directory containing Acouplet.SwiftFileList'
+    file_list = directory / 'Sonoriv.SwiftFileList'
+    assert file_list.is_file(), 'Pass the app build Objects-normal/<arch> directory containing Sonoriv.SwiftFileList'
     expected = {Path(line.strip('"')).resolve() for line in file_list.read_text().splitlines() if line}
     assert expected, 'Empty app Swift source list'
     paths = list(directory.rglob('*.stringsdata'))
