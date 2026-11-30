@@ -314,14 +314,15 @@ final class AppUITests: XCTestCase {
             XCTAssertEqual(picker.value as? String, current)
             XCTAssertFalse(window.staticTexts["settings.appLanguageRestart"].exists)
             picker.click()
-            let otherOption = app.menuItems[other].firstMatch
+            let languageChoices = picker.menus.firstMatch.menuItems
+            let otherOption = languageChoices[other]
             XCTAssertTrue(otherOption.waitForExistence(timeout: 3))
-            XCTAssertEqual(Set(app.menuItems.allElementsBoundByIndex.map(\.label)), Set([current, other]))
+            XCTAssertEqual(Set(languageChoices.allElementsBoundByIndex.map(\.label)), Set([current, other]))
             otherOption.click()
             XCTAssertEqual(picker.value as? String, other)
             XCTAssertTrue(window.staticTexts["settings.appLanguageRestart"].waitForExistence(timeout: 3))
             picker.click()
-            app.menuItems[current].firstMatch.click()
+            languageChoices[current].click()
             XCTAssertFalse(window.staticTexts["settings.appLanguageRestart"].exists)
             app.terminate()
         }

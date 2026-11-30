@@ -31,7 +31,9 @@ def check_catalog(root):
 
 
 def check_table(resources, catalog, table, exact=False):
-    for language in ['en', 'zh-Hans']:
+    languages = {path.parent.stem for path in resources.glob('*.lproj/' + table + '.strings')}
+    assert languages == {'en', 'zh-Hans'}, str(resources) + ': unexpected languages for ' + table
+    for language in sorted(languages):
         path = resources / (language + '.lproj') / (table + '.strings')
         actual = json.loads(subprocess.check_output(['/usr/bin/plutil', '-convert', 'json', '-o', '-', str(path)]))
         if exact:

@@ -5,6 +5,8 @@ ldac_helpers="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers"
 ldac_resources="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources"
 ldac_build="$DERIVED_FILE_DIR/LDAC"
 mkdir -p "$ldac_resources"
+# Incremental Xcode builds can keep the previous language catalog in the bundle.
+rm -rf "$ldac_resources/tr.lproj"
 /usr/bin/xcrun xcstringstool compile "$SRCROOT/Resources/InfoPlist.xcstrings" --output-directory "$ldac_resources"
 if [ "${ACOUPLET_PUBLIC_APIS_ONLY:-NO}" = YES ] || [ "${CONFIGURATION:-}" = AppStore ]; then
     rm -f "$ldac_helpers/LDACSignaling" "$ldac_helpers/LDACMediaTransport" "$ldac_helpers/SonyAudioConnection" "$ldac_helpers/LDACLogObserver"
@@ -48,6 +50,7 @@ build_transport LDACMediaTransport DirectAVDTPLiveMediaProbe.m -DACOUPLET_LDAC_P
 build_transport SonyAudioConnection PairedSonyConnectionProbe.m -framework CoreAudio
 ldac_audio="$ldac_helpers/Acouplet Audio.app"
 mkdir -p "$ldac_audio/Contents/MacOS"
+rm -rf "$ldac_audio/Contents/Resources/tr.lproj"
 /bin/cp "$ldac_source/AcoupletAudio.Info.plist" "$ldac_audio/Contents/Info.plist"
 /usr/bin/plutil -replace CFBundleVersion -string "$CURRENT_PROJECT_VERSION" "$ldac_audio/Contents/Info.plist"
 /usr/bin/xcrun xcstringstool compile "$ldac_source/Resources/InfoPlist.xcstrings" --output-directory "$ldac_audio/Contents/Resources"
