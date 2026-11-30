@@ -184,13 +184,25 @@ struct SettingsView: View {
                 Toggle("Show LDAC controls", isOn: $settings.experimentalLDACEnabled)
                     .accessibilityIdentifier("experimental.ldac")
                 if settings.experimentalLDACEnabled {
-                    Picker("Sample Rate", selection: $settings.ldacConfiguration.sampleRate) {
-                        ForEach(LDACSampleRate.allCases, id: \.self) { rate in
-                            Text(rate.displayName).tag(rate)
+                    LDACPlaybackSourceControls(settings: settings)
+                        .disabled(!ldac.canChangeConfiguration)
+                    if settings.ldacPlaybackPreferences.source == .manual {
+                        Picker("Sample Rate", selection: $settings.ldacConfiguration.sampleRate) {
+                            ForEach(LDACSampleRate.allCases, id: \.self) { rate in
+                                Text(rate.displayName).tag(rate)
+                            }
                         }
+                        .disabled(!ldac.canChangeConfiguration)
+                        .accessibilityIdentifier("ldac.sampleRate")
+                    } else if settings.ldacPlaybackPreferences.source == .appleMusic {
+                        if let rate = settings.detectedAppleMusicRate {
+                            LabeledContent("Detected Apple Music Rate", value: String(localized: "\((Double(rate) / 1_000).formatted()) kHz"))
+                        } else {
+                            Text("Waiting for Apple Music to report a sample rate.").font(.caption)
+                        }
+                    } else if settings.ldacPlaybackPreferences.source == .spotify {
+                        LabeledContent("Spotify Sample Rate", value: LDACSampleRate.hz44100.displayName)
                     }
-                    .disabled(!ldac.canChangeConfiguration)
-                    .accessibilityIdentifier("ldac.sampleRate")
                     if case let .active(format) = ldac.state, let activeRate = LDACSampleRate(rawValue: format.sampleRateHz) {
                         LabeledContent("Active LDAC Rate", value: activeRate.displayName)
                         if let sourceRate = format.sourceSampleRateHz.flatMap(LDACSampleRate.init(rawValue:)),
@@ -203,7 +215,7 @@ struct SettingsView: View {
                     }
                     Picker("Playback Quality", selection: $settings.ldacConfiguration.quality) {
                         ForEach(LDACQuality.allCases, id: \.self) { quality in
-                            let configuration = LDACConfiguration(sampleRate: settings.ldacConfiguration.sampleRate, quality: quality)
+                            let configuration = LDACConfiguration(sampleRate: settings.ldacPlaybackConfiguration.sampleRate, quality: quality)
                             Text(configuration.qualityDisplayName).tag(quality)
                         }
                     }
@@ -819,6 +831,25 @@ struct SettingsView: View {
         NSPasteboard.general.setString(report, forType: .string)
     }
 }
+
+#if !ACOUPLET_PUBLIC_APIS_ONLY
+struct LDACPlaybackSourceControls: View {
+    @ObservedObject var settings: SettingsStore
+
+    var body: some View {
+        Picker("LDAC Playback Source", selection: $settings.ldacPlaybackPreferences.source) {
+            Text("Manual Sample Rate").tag(LDACPlaybackSource.manual)
+            Text("Apple Music").tag(LDACPlaybackSource.appleMusic)
+            Text("Spotify").tag(LDACPlaybackSource.spotify)
+        }
+        .accessibilityIdentifier("ldac.playbackSource")
+        if settings.ldacPlaybackPreferences.source != .manual {
+            Toggle("Only play this app through LDAC", isOn: $settings.ldacPlaybackPreferences.exclusive)
+                .accessibilityIdentifier("ldac.exclusivePlayback")
+        }
+    }
+}
+#endif
 
 private struct LinkAutoSwitchAvailability: View {
     let title: LocalizedStringKey

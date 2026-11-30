@@ -333,8 +333,18 @@ static void CheckStreamRates(void) {
     puts("STREAM_RATE_CHECK passed: all four rates and native conversion; no capture or Bluetooth.");
 }
 
+typedef BOOL (^CaptureSelectionUpdate)(const char *source, BOOL *changed);
+
+static BOOL DiscardCaptureQueue(Capture *capture, UInt32 rate) {
+    if (!ReconfigureCapture(capture, rate)) return NO;
+    uint64_t produced = atomic_load_explicit(&capture->produced, memory_order_acquire);
+    atomic_store_explicit(&capture->consumed, produced, memory_order_release);
+    return YES;
+}
+
 static BOOL StreamAudioWithClock(Capture *capture, int fd, double duration, pid_t parentPID, BOOL liveRate,
-                                UInt32 streamRate, BOOL *clockFrozen, BOOL (^quiesce)(void)) {
+                                UInt32 streamRate, BOOL *clockFrozen, BOOL (^quiesce)(void),
+                                CaptureSelectionUpdate updateSelection) {
     double deadline = duration ? MonotonicTime() + duration : INFINITY;
     enum { Running, Freezing, Frozen, Parked } state = Running;
     uint64_t parkStart = 0;
@@ -358,7 +368,18 @@ static BOOL StreamAudioWithClock(Capture *capture, int fd, double duration, pid_
                     command[pending] = 0;
                     pending = 0;
                     BOOL freezeClock = strcmp(command, "clock-freeze") == 0;
-                    if (state == Running && strcmp(command, "park") == 0) {
+                    if (updateSelection && (state == Running || state == Parked) && strncmp(command, "source ", 7) == 0) {
+                        BOOL changed = NO;
+                        if (!updateSelection(command + 7, &changed)) {
+                            atomic_store(&capture->failed, 8);
+                            break;
+                        }
+                        if (changed && !DiscardCaptureQueue(capture, streamRate)) {
+                            atomic_store(&capture->failed, 7);
+                            break;
+                        }
+                        continue;
+                    } else if (state == Running && strcmp(command, "park") == 0) {
                         parkStart = consumed;
                         state = Parked;
                         printf("PARK_CAPTURE_PAUSED rate=%u\n", streamRate);
@@ -414,6 +435,20 @@ static BOOL StreamAudioWithClock(Capture *capture, int fd, double duration, pid_
                     }
                     continue;
                 }
+            }
+        }
+        if (updateSelection && (state == Running || state == Parked)) {
+            BOOL changed = NO;
+            if (!updateSelection(NULL, &changed)) {
+                atomic_store(&capture->failed, 8);
+                break;
+            }
+            if (changed) {
+                if (!DiscardCaptureQueue(capture, streamRate)) {
+                    atomic_store(&capture->failed, 7);
+                    break;
+                }
+                continue;
             }
         }
         if (state == Parked) {
@@ -512,7 +547,7 @@ static BOOL StreamAudioWithClock(Capture *capture, int fd, double duration, pid_
 }
 
 static BOOL StreamAudio(Capture *capture, int fd, double duration, pid_t parentPID, BOOL liveRate, UInt32 streamRate) {
-    return StreamAudioWithClock(capture, fd, duration, parentPID, liveRate, streamRate, NULL, nil);
+    return StreamAudioWithClock(capture, fd, duration, parentPID, liveRate, streamRate, NULL, nil, nil);
 }
 
 static void ReadCaptureFixture(int fd, void *buffer, size_t length) {
@@ -850,6 +885,54 @@ static NSString *ReadCaptureTapUID(AudioObjectID tap) {
     return value;
 }
 
+typedef NS_ENUM(int, CaptureSource) { CaptureAll, CaptureMusic, CaptureSpotify, CaptureInvalid };
+
+static CaptureSource ParseCaptureSource(const char *name) {
+    if (strcmp(name, "all") == 0) return CaptureAll;
+    if (strcmp(name, "music") == 0) return CaptureMusic;
+    if (strcmp(name, "spotify") == 0) return CaptureSpotify;
+    return CaptureInvalid;
+}
+
+static NSArray<NSNumber *> *CaptureProcesses(CaptureSource source, AudioObjectID ownProcess) {
+    if (source == CaptureAll) return ownProcess == kAudioObjectUnknown ? @[] : @[@(ownProcess)];
+    AudioObjectPropertyAddress list = {kAudioHardwarePropertyProcessObjectList, kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain};
+    UInt32 size = 0;
+    if (AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &list, 0, NULL, &size) != noErr || !size) return @[];
+    NSMutableData *data = [NSMutableData dataWithLength:size];
+    if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &list, 0, NULL, &size, data.mutableBytes) != noErr) return @[];
+    NSMutableArray<NSNumber *> *processes = [NSMutableArray array];
+    const AudioObjectID *objects = data.bytes;
+    AudioObjectPropertyAddress bundle = {kAudioProcessPropertyBundleID, kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain};
+    for (UInt32 index = 0; index < size / sizeof(*objects); index++) {
+        CFStringRef value = NULL;
+        UInt32 length = sizeof(value);
+        if (AudioObjectGetPropertyData(objects[index], &bundle, 0, NULL, &length, &value) != noErr) continue;
+        NSString *identifier = CFBridgingRelease(value);
+        BOOL allowed = source == CaptureMusic ? [identifier isEqualToString:@"com.apple.Music"] :
+            ([identifier isEqualToString:@"com.spotify.client"] ||
+             [identifier isEqualToString:@"com.spotify.client.helper"] ||
+             [identifier isEqualToString:@"com.spotify.client.helper.renderer"]);
+        if (allowed) [processes addObject:@(objects[index])];
+    }
+    return [processes sortedArrayUsingSelector:@selector(compare:)];
+}
+
+static void DescribeCaptureSource(CATapDescription *description, CaptureSource source, NSArray<NSNumber *> *processes,
+                                  NSString *helperIdentifier) {
+    description.exclusive = source == CaptureAll; // CATapDescription uses "exclusive" for an exclusion list.
+    description.processes = processes;
+    if (@available(macOS 26.0, *)) description.bundleIDs = source == CaptureAll ? @[helperIdentifier] : @[];
+}
+
+static BOOL SetCaptureDescription(AudioObjectID tap, CATapDescription *description, const char *operation) {
+    AudioObjectPropertyAddress address = {kAudioTapPropertyDescription, kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain};
+    return Status(AudioObjectSetPropertyData(tap, &address, 0, NULL, sizeof(description), &description), operation);
+}
+
 static BOOL SetCaptureTapList(AudioDeviceID aggregate, NSArray<NSString *> *uids, const char *operation) {
     AudioObjectPropertyAddress address = {kAudioAggregateDevicePropertyTapList, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
     CFArrayRef taps = (__bridge CFArrayRef)uids;
@@ -958,10 +1041,17 @@ int main(int argc, const char *argv[]) {
         Float64 sampleRate = 48000;
         Float64 deviceRate = 0;
         BOOL selectedRate = NO;
+        __block CaptureSource captureSource = CaptureAll;
         while (argumentCount >= 3) {
             const char *option = argv[argumentCount - 2];
             const char *value = argv[argumentCount - 1];
-            if (strcmp(option, "--device-uid") == 0 && !deviceUID) {
+            if (strcmp(option, "--exclusive-app") == 0 && captureSource == CaptureAll) {
+                captureSource = ParseCaptureSource(value);
+                if (captureSource != CaptureMusic && captureSource != CaptureSpotify) {
+                    fprintf(stderr, "Exclusive app must be music or spotify.\n");
+                    return 2;
+                }
+            } else if (strcmp(option, "--device-uid") == 0 && !deviceUID) {
                 deviceUID = [NSString stringWithUTF8String:value];
                 if (!deviceUID.length || deviceUID.length > 1024) {
                     fprintf(stderr, "The output device UID must be nonempty and at most 1024 characters.\n");
@@ -996,8 +1086,9 @@ int main(int argc, const char *argv[]) {
         if (checkingPermission) sampleComposition = YES;
         if (((ACOUPLET_AUDIO_HELPER_STREAM_ONLY || deviceUID || selectedRate || deviceRate) && !streaming && !checkingPermission) ||
             (deviceRate && !deviceUID) || (awaitStart && (!streaming || !liveRate)) ||
-            (nativeEpoch && (!awaitStart || !deviceUID || deviceRate != sampleRate))) {
-            fprintf(stderr, "Usage: %s --stream PCM_FD DURATION_SECONDS [--live-rate [--await-start [--native-epoch]]] | --check-permission; options: [--device-uid UID [--device-rate N]] [--sample-rate N]\n", argv[0]);
+            (nativeEpoch && (!awaitStart || !deviceUID || deviceRate != sampleRate)) ||
+            (captureSource != CaptureAll && (!deviceUID || !streaming || !liveRate))) {
+            fprintf(stderr, "Usage: %s --stream PCM_FD DURATION_SECONDS [--live-rate [--await-start [--native-epoch]]] | --check-permission; options: [--device-uid UID [--device-rate N]] [--sample-rate N] [--exclusive-app music|spotify]\n", argv[0]);
             return 2;
         }
         int pcmFD = -1;
@@ -1103,7 +1194,7 @@ int main(int argc, const char *argv[]) {
                 description.name = streaming ? @"Acouplet Live System Audio" : @"Acouplet Unmuted System Audio";
                 description.privateTap = YES;
                 description.muteBehavior = streaming ? CATapMutedWhenTapped : CATapUnmuted;
-                if (@available(macOS 26.0, *)) description.bundleIDs = @[identifier];
+                DescribeCaptureSource(description, captureSource, CaptureProcesses(captureSource, kAudioObjectUnknown), identifier);
                 printf("START pid=%d excludedBundle=%s duration=%.9g muteBehavior=%s streaming=%d\n",
                        NSProcessInfo.processInfo.processIdentifier, identifier.UTF8String, duration,
                        streaming ? "mutedWhenTapped" : "unmuted", streaming);
@@ -1233,11 +1324,6 @@ int main(int argc, const char *argv[]) {
                     if (!Status(AudioObjectGetPropertyData(kAudioObjectSystemObject, &address, sizeof(ownPID),
                                                            &ownPID, &size, &ownProcess), "READ_OWN_PROCESS")) break;
                     if (ownProcess != kAudioObjectUnknown) {
-                        description.processes = @[@(ownProcess)];
-                        address.mSelector = kAudioTapPropertyDescription;
-                        CATapDescription *updatedDescription = description;
-                        if (!Status(AudioObjectSetPropertyData(tap, &address, 0, NULL, sizeof(updatedDescription),
-                                                               &updatedDescription), "SET_SELF_EXCLUSION")) break;
                         printf("SELF_EXCLUSION pid=%d processObject=%u method=process\n", ownPID, ownProcess);
                     } else {
                         if (@available(macOS 26.0, *))
@@ -1247,6 +1333,8 @@ int main(int argc, const char *argv[]) {
                             break;
                         }
                     }
+                    DescribeCaptureSource(description, captureSource, CaptureProcesses(captureSource, ownProcess), identifier);
+                    if (!SetCaptureDescription(tap, description, "SET_CAPTURE_PROCESSES")) break;
                     if (awaitStart) {
                         BOOL prepared = !interrupted && !atomic_load(&capture.failed) && MonotonicTime() < startupDeadline;
                         BOOL authorized = NO;
@@ -1313,7 +1401,28 @@ int main(int argc, const char *argv[]) {
                             io = NULL;
                             return StopWatchingCaptureFormats(tap, aggregate, formatQueue, formatListener, &tapListening, &aggregateListening);
                         };
-                        captured = StreamAudioWithClock(&capture, pcmFD, duration, parentPID, liveRate, (UInt32)sampleRate, &clockFrozen, quiesce);
+                        CaptureSelectionUpdate updateSelection = nil;
+                        if (deviceUID && liveRate) {
+                            __block double nextRefresh = 0;
+                            updateSelection = ^BOOL(const char *name, BOOL *changed) {
+                                if (!name && (captureSource == CaptureAll || MonotonicTime() < nextRefresh)) return YES;
+                                CaptureSource source = name ? ParseCaptureSource(name) : captureSource;
+                                if (source == CaptureInvalid) return NO;
+                                nextRefresh = MonotonicTime() + 0.15;
+                                @autoreleasepool {
+                                    NSArray<NSNumber *> *processes = CaptureProcesses(source, ownProcess);
+                                    if (source == captureSource && [processes isEqualToArray:description.processes]) return YES;
+                                    DescribeCaptureSource(description, source, processes, identifier);
+                                    if (!SetCaptureDescription(tap, description, "SET_CAPTURE_PROCESSES")) return NO;
+                                    captureSource = source;
+                                    *changed = YES;
+                                    printf("CAPTURE_PROCESSES source=%d count=%lu\n", source, (unsigned long)processes.count);
+                                    return YES;
+                                }
+                            };
+                        }
+                        captured = StreamAudioWithClock(&capture, pcmFD, duration, parentPID, liveRate, (UInt32)sampleRate,
+                            &clockFrozen, quiesce, updateSelection);
                         if (!clockFrozen) break;
                         if (capture.converter && !Status(AudioConverterDispose(capture.converter), "DISPOSE_RATE_CONVERTER")) {
                             capture.converter = NULL;

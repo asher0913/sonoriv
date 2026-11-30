@@ -51,9 +51,37 @@ enum LDACQuality: String, CaseIterable, Codable, Sendable {
     }
 }
 
+enum LDACPlaybackSource: String, Codable, Sendable {
+    case manual
+    case appleMusic = "music"
+    case spotify
+}
+
+struct LDACPlaybackPreferences: Codable, Equatable, Sendable {
+    var source: LDACPlaybackSource = .manual
+    var exclusive = false
+
+    func configuration(from manual: LDACConfiguration, appleMusicRate: Int?) -> LDACConfiguration {
+        var configuration = manual
+        switch source {
+        case .manual: break
+        case .appleMusic:
+            if let appleMusicRate {
+                let target = appleMusicRate > 96000 ? appleMusicRate / 2 : appleMusicRate
+                if let rate = LDACSampleRate(rawValue: target) { configuration.sampleRate = rate }
+            }
+        case .spotify:
+            configuration.sampleRate = .hz44100
+        }
+        configuration.exclusiveSource = exclusive && source != .manual ? source : nil
+        return configuration
+    }
+}
+
 struct LDACConfiguration: Equatable, Codable, Sendable {
     var sampleRate: LDACSampleRate = .hz48000
     var quality: LDACQuality = .connection
+    var exclusiveSource: LDACPlaybackSource? = nil
 
     var bitrateKbps: Int {
         let high = sampleRate.rawValue.isMultiple(of: 44100) ? 909 : 990
@@ -257,6 +285,7 @@ final class LDACNativeSession: @unchecked Sendable {
     private var warmStartAllowed = false
     private var requestedConfiguration: LDACConfiguration?
     private var activeConfiguration: LDACConfiguration
+    private var captureSelection: LDACPlaybackSource?
     private var sinkRateMask: UInt8?
     private var qualityChanged = false
     private var rateChange: RateChange?
@@ -348,6 +377,7 @@ final class LDACNativeSession: @unchecked Sendable {
         self.helpers = helpers
         self.configuration = configuration
         activeConfiguration = configuration
+        captureSelection = configuration.exclusiveSource
         self.recoveryAttempt = recoveryAttempt
         self.restoringOnly = restoringOnly
         self.outputDeviceUID = outputDeviceUID
@@ -1279,7 +1309,12 @@ final class LDACNativeSession: @unchecked Sendable {
         captureDestroyed = false
         captureCancelledBeforeStream = false
         try launch("capture", executable: helpers.capture, arguments: ["--stream", "3", "0", "--live-rate", "--await-start", "--native-epoch",
-            "--device-uid", uid, "--device-rate", String(rate.rawValue), "--sample-rate", String(rate.rawValue)], pcm: pcmWrite)
+            "--device-uid", uid, "--device-rate", String(rate.rawValue), "--sample-rate", String(rate.rawValue)]
+            + captureSelectionArguments, pcm: pcmWrite)
+    }
+
+    private var captureSelectionArguments: [String] {
+        captureSelection.map { ["--exclusive-app", $0.rawValue] } ?? []
     }
 
     private func advanceNativeRate() throws {
@@ -1453,7 +1488,8 @@ final class LDACNativeSession: @unchecked Sendable {
                 try launch("media", executable: helpers.media, arguments: ["--media", "--pcm-fd", "3", "--address", address] + configuration.helperArguments, pcm: pcmRead)
                 Darwin.close(pcmRead)
                 pcmRead = -1
-                try launch("capture", executable: helpers.capture, arguments: ["--stream", "3", "0", "--live-rate", "--await-start"] + captureDeviceArguments, pcm: pcmWrite)
+                try launch("capture", executable: helpers.capture, arguments: ["--stream", "3", "0", "--live-rate", "--await-start"]
+                    + captureDeviceArguments + captureSelectionArguments, pcm: pcmWrite)
                 if clock == nil {
                     Darwin.close(pcmWrite)
                     pcmWrite = -1
@@ -1513,9 +1549,15 @@ final class LDACNativeSession: @unchecked Sendable {
         requestedGain = nil
         let requestedWarmCommand = warmCommand
         warmCommand = nil
+        let latestConfiguration = requestedConfiguration
         let configuration = active && rateChange == nil && warmPhase == nil && requestedWarmCommand == nil ? requestedConfiguration : nil
         if configuration != nil { requestedConfiguration = nil }
         lock.unlock()
+        if !shouldStop, active, rateChange == nil, let latestConfiguration, latestConfiguration.exclusiveSource != captureSelection {
+            let source = latestConfiguration.exclusiveSource
+            try send("capture", "source \(source?.rawValue ?? "all")")
+            captureSelection = source
+        }
         if !shouldStop { try advanceWarmHold(requestedWarmCommand) }
         if var configuration, !shouldStop {
             if configuration.sampleRate != activeConfiguration.sampleRate,

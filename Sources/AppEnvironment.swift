@@ -16,6 +16,7 @@ final class AppEnvironment {
     let notifications: SonyNotificationService
     let noiseModeHUD = SonyNoiseModeHUD()
     let ldac: LDACController
+    private let appleMusicRateMonitor: LDACAppleMusicRateMonitor
     #endif
     private var cancellables = Set<AnyCancellable>()
     private var equalizerObservation: AnyCancellable?
@@ -33,7 +34,14 @@ final class AppEnvironment {
         self.audioRoute = audioRoute
         #if !ACOUPLET_PUBLIC_APIS_ONLY
         ldac = LDACController(devices: devices, audioRoute: audioRoute, defaults: settings.defaults,
-                              restoreSampleRate: { [weak settings] rate in settings?.ldacConfiguration.sampleRate = rate })
+                              restoreSampleRate: { [weak settings] rate in
+            guard let settings, settings.ldacPlaybackPreferences.source == .manual else { return }
+            settings.ldacConfiguration.sampleRate = rate
+        })
+        appleMusicRateMonitor = LDACAppleMusicRateMonitor { [weak settings] rate in
+            guard let settings, settings.detectedAppleMusicRate != rate else { return }
+            settings.detectedAppleMusicRate = rate
+        }
         notifications = SonyNotificationService(settings: settings, devices: devices,
                                                 presentLowBattery: { [weak devices, noiseModeHUD] warning, _ in
             guard let headphones = devices?.controller(for: warning.deviceID) else { return false }
@@ -56,8 +64,17 @@ final class AppEnvironment {
         #endif
         #if !ACOUPLET_PUBLIC_APIS_ONLY
         settings.$ldacConfiguration
+            .combineLatest(settings.$ldacPlaybackPreferences, settings.$detectedAppleMusicRate)
+            .map { configuration, preferences, rate in preferences.configuration(from: configuration, appleMusicRate: rate) }
             .removeDuplicates()
             .sink { [weak ldac] configuration in ldac?.updateConfiguration(configuration) }
+            .store(in: &cancellables)
+        settings.$experimentalLDACEnabled
+            .combineLatest(settings.$ldacPlaybackPreferences.map(\.source).removeDuplicates())
+            .map { $0 && $1 == .appleMusic }
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak appleMusicRateMonitor] enabled in appleMusicRateMonitor?.setEnabled(enabled) }
             .store(in: &cancellables)
         settings.$experimentalLDACEnabled
             .removeDuplicates()

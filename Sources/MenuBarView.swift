@@ -400,14 +400,17 @@ struct MenuBarView: View {
             HStack {
                 Text("LDAC")
                 Menu {
-                    Picker("Sample Rate", selection: $settings.ldacConfiguration.sampleRate) {
-                        ForEach(LDACSampleRate.allCases, id: \.self) { rate in
-                            Text(rate.displayName).tag(rate)
+                    LDACPlaybackSourceControls(settings: settings)
+                    if settings.ldacPlaybackPreferences.source == .manual {
+                        Picker("Sample Rate", selection: $settings.ldacConfiguration.sampleRate) {
+                            ForEach(LDACSampleRate.allCases, id: \.self) { rate in
+                                Text(rate.displayName).tag(rate)
+                            }
                         }
                     }
                     Picker("Playback Quality", selection: $settings.ldacConfiguration.quality) {
                         ForEach(LDACQuality.allCases, id: \.self) { quality in
-                            let configuration = LDACConfiguration(sampleRate: settings.ldacConfiguration.sampleRate, quality: quality)
+                            let configuration = LDACConfiguration(sampleRate: settings.ldacPlaybackConfiguration.sampleRate, quality: quality)
                             Text(configuration.qualityDisplayName).tag(quality)
                         }
                     }
@@ -442,7 +445,7 @@ struct MenuBarView: View {
                 .foregroundStyle(.secondary)
                 Toggle("LDAC", isOn: Binding(
                     get: { ldacState.isEnabledInMenuBar },
-                    set: { ldac.setEnabled($0, forAddress: headphones.address, configuration: settings.ldacConfiguration) }
+                    set: { ldac.setEnabled($0, forAddress: headphones.address, configuration: settings.ldacPlaybackConfiguration) }
                 ))
                 .labelsHidden()
                 .toggleStyle(.switch)
@@ -949,7 +952,7 @@ struct LDACPermissionGuidance: View {
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security")!)
                 }
                 .accessibilityIdentifier("audio.ldacPrivacySettings")
-                Button("Retry LDAC") { ldac.setEnabled(true, forAddress: headphones.address, configuration: settings.ldacConfiguration) }
+                Button("Retry LDAC") { ldac.setEnabled(true, forAddress: headphones.address, configuration: settings.ldacPlaybackConfiguration) }
                     .disabled(!ldac.canEnable(forAddress: headphones.address))
                     .accessibilityIdentifier("audio.ldacRetry")
             }

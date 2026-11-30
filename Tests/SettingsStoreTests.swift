@@ -208,6 +208,44 @@ final class SettingsStoreTests: XCTestCase {
             XCTAssertEqual(SettingsStore(defaults: defaults).ldacConfiguration, LDACConfiguration())
         }
     }
+
+    @MainActor
+    func testLDACPlaybackSourceKeepsManualRateAndPersistsExclusivePreference() throws {
+        let suiteName = "dev.baglayan.Acouplet.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        defaults.set(Data(#"{"sampleRate":48000,"quality":"mid"}"#.utf8), forKey: "preferences.ldacConfiguration")
+
+        let settings = SettingsStore(defaults: defaults)
+        XCTAssertEqual(settings.ldacPlaybackPreferences, LDACPlaybackPreferences())
+        XCTAssertEqual(settings.ldacConfiguration, .init(sampleRate: .hz48000, quality: .balanced))
+        settings.ldacPlaybackPreferences = .init(source: .appleMusic, exclusive: true)
+        XCTAssertEqual(settings.ldacPlaybackConfiguration.sampleRate, .hz48000)
+        settings.detectedAppleMusicRate = 192000
+        XCTAssertEqual(settings.ldacPlaybackConfiguration, .init(sampleRate: .hz96000, quality: .balanced, exclusiveSource: .appleMusic))
+        settings.detectedAppleMusicRate = 176400
+        XCTAssertEqual(settings.ldacPlaybackConfiguration.sampleRate, .hz88200)
+        settings.ldacPlaybackPreferences.source = .spotify
+        XCTAssertEqual(settings.ldacPlaybackConfiguration, .init(sampleRate: .hz44100, quality: .balanced, exclusiveSource: .spotify))
+        let reopened = SettingsStore(defaults: defaults)
+        XCTAssertEqual(reopened.ldacPlaybackPreferences, .init(source: .spotify, exclusive: true))
+        XCTAssertNil(reopened.detectedAppleMusicRate)
+        reopened.ldacPlaybackPreferences.exclusive = false
+        XCTAssertEqual(reopened.ldacPlaybackConfiguration, .init(sampleRate: .hz44100, quality: .balanced))
+        reopened.ldacPlaybackPreferences.source = .manual
+        XCTAssertEqual(reopened.ldacPlaybackConfiguration, .init(sampleRate: .hz48000, quality: .balanced))
+    }
+
+    func testAppleMusicRateUsesSourceFormat() {
+        let parse = LDACAppleMusicRateMonitor.sampleRate(in:)
+        XCTAssertEqual(parse("activeFormat: tier: Lossless; groupID: audio-alac-stereo-44100-16; sampleRate: 44khz"), 44100)
+        XCTAssertEqual(parse("activeFormat: tier: Hi-Res Lossless; sampleRate: 88 kHz"), 88200)
+        XCTAssertEqual(parse("activeFormat: tier: Hi-Res Lossless; sampleRate: 192000 Hz"), 192000)
+        XCTAssertEqual(parse("<<<< FAQ >>>> subaq_performStartupSync: timeStamp { faq->srcASBD->mSampleRate 96000, mHostTime 123 }"), 96000)
+        XCTAssertNil(parse("Core Audio output sampleRate: 48 kHz"))
+        XCTAssertNil(parse("activeFormat: sampleRate: 0 kHz"))
+        XCTAssertNil(parse("activeFormat: sampleRate: 99999999999999999999999 Hz"))
+    }
     #endif
 
     @MainActor

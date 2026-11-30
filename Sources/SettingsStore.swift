@@ -61,6 +61,14 @@ final class SettingsStore: ObservableObject {
     @Published var ldacConfiguration: LDACConfiguration {
         didSet { persist(ldacConfiguration, forKey: Keys.ldacConfiguration) }
     }
+    @Published var ldacPlaybackPreferences: LDACPlaybackPreferences {
+        didSet { persist(ldacPlaybackPreferences, forKey: Keys.ldacPlaybackPreferences) }
+    }
+    @Published var detectedAppleMusicRate: Int?
+
+    var ldacPlaybackConfiguration: LDACConfiguration {
+        ldacPlaybackPreferences.configuration(from: ldacConfiguration, appleMusicRate: detectedAppleMusicRate)
+    }
     #endif
     @Published private(set) var launchAtLogin: Bool
     @Published private(set) var launchAtLoginError: String?
@@ -116,6 +124,7 @@ final class SettingsStore: ObservableObject {
         experimentalLDACEnabled = defaults.bool(forKey: Keys.experimentalLDACEnabled)
         #if !ACOUPLET_PUBLIC_APIS_ONLY
         ldacConfiguration = Self.decode(LDACConfiguration.self, from: defaults.data(forKey: Keys.ldacConfiguration)) ?? LDACConfiguration()
+        ldacPlaybackPreferences = Self.decode(LDACPlaybackPreferences.self, from: defaults.data(forKey: Keys.ldacPlaybackPreferences)) ?? LDACPlaybackPreferences()
         #endif
         reconnectAutomatically = defaults.object(forKey: Keys.reconnectAutomatically) == nil
             ? true
@@ -259,6 +268,7 @@ final class SettingsStore: ObservableObject {
         static let experimentalLDACEnabled = "preferences.experimentalLDACEnabled"
         #if !ACOUPLET_PUBLIC_APIS_ONLY
         static let ldacConfiguration = "preferences.ldacConfiguration"
+        static let ldacPlaybackPreferences = "preferences.ldacPlaybackPreferences"
         #endif
         static let reconnectAutomatically = "preferences.reconnectAutomatically"
         static let launchAtLoginDefaultApplied = "preferences.launchAtLoginDefaultApplied"
