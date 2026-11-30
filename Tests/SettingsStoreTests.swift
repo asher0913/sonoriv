@@ -4,7 +4,7 @@ import XCTest
 
 final class SettingsStoreTests: XCTestCase {
     @MainActor
-    func testAppLanguageUsesOnlyItsOwnDomainAndRestoresSystemDefault() throws {
+    func testAppLanguageStoresOnlySupportedChoicesInItsOwnDomain() throws {
         let suiteName = "dev.baglayan.Acouplet.tests.\(UUID().uuidString)"
         let inheritedName = suiteName + ".inherited"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
@@ -13,29 +13,32 @@ final class SettingsStoreTests: XCTestCase {
             defaults.removePersistentDomain(forName: suiteName)
             inherited.removePersistentDomain(forName: inheritedName)
         }
-        inherited.set(["tr"], forKey: "AppleLanguages")
+        inherited.set(["zh-Hans"], forKey: "AppleLanguages")
         defaults.addSuite(named: inheritedName)
         let inheritedLanguages = defaults.stringArray(forKey: "AppleLanguages")
         XCTAssertNotNil(inheritedLanguages)
+        let systemLanguage = AppLanguage(preferredLanguages: Locale.preferredLanguages)
         let settings = SettingsStore(defaults: defaults, preferencesDomain: suiteName)
-        XCTAssertEqual(settings.appLanguage, .system)
+        XCTAssertEqual(settings.appLanguage, systemLanguage)
         XCTAssertFalse(settings.appLanguageNeedsRestart)
         XCTAssertNil(defaults.persistentDomain(forName: suiteName)?["AppleLanguages"])
 
-        for language in [AppLanguage.english, .turkish] {
+        XCTAssertEqual(Set(AppLanguage.allCases), [.simplifiedChinese, .english])
+        for language in AppLanguage.allCases {
             settings.setAppLanguage(language)
             XCTAssertEqual(defaults.persistentDomain(forName: suiteName)?["AppleLanguages"] as? [String], [language.rawValue])
-            XCTAssertTrue(settings.appLanguageNeedsRestart)
+            XCTAssertEqual(settings.appLanguageNeedsRestart, language != systemLanguage)
             let reopened = SettingsStore(defaults: defaults, preferencesDomain: suiteName)
             XCTAssertEqual(reopened.appLanguage, language)
             XCTAssertFalse(reopened.appLanguageNeedsRestart)
         }
 
-        settings.setAppLanguage(.system)
+        defaults.removeObject(forKey: "AppleLanguages")
+        settings.refreshAppLanguage()
+        XCTAssertEqual(settings.appLanguage, systemLanguage)
         XCTAssertFalse(settings.appLanguageNeedsRestart)
-        XCTAssertNil(defaults.persistentDomain(forName: suiteName)?["AppleLanguages"])
         XCTAssertEqual(defaults.stringArray(forKey: "AppleLanguages"), inheritedLanguages)
-        XCTAssertEqual(inherited.persistentDomain(forName: inheritedName)?["AppleLanguages"] as? [String], ["tr"])
+        XCTAssertEqual(inherited.persistentDomain(forName: inheritedName)?["AppleLanguages"] as? [String], ["zh-Hans"])
     }
 
     @MainActor
@@ -43,10 +46,10 @@ final class SettingsStoreTests: XCTestCase {
         let suiteName = "dev.baglayan.Acouplet.tests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        defaults.set(["tr-TR", "en-GB"], forKey: "AppleLanguages")
+        defaults.set(["zh-CN", "en-GB"], forKey: "AppleLanguages")
         let settings = SettingsStore(defaults: defaults, preferencesDomain: suiteName)
-        XCTAssertEqual(settings.appLanguage, .turkish)
-        XCTAssertEqual(defaults.persistentDomain(forName: suiteName)?["AppleLanguages"] as? [String], ["tr-TR", "en-GB"])
+        XCTAssertEqual(settings.appLanguage, .simplifiedChinese)
+        XCTAssertEqual(defaults.persistentDomain(forName: suiteName)?["AppleLanguages"] as? [String], ["zh-CN", "en-GB"])
         XCTAssertFalse(settings.appLanguageNeedsRestart)
 
         defaults.set(["en-GB"], forKey: "AppleLanguages")
@@ -54,13 +57,14 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(settings.appLanguage, .english)
         XCTAssertTrue(settings.appLanguageNeedsRestart)
         XCTAssertEqual(defaults.persistentDomain(forName: suiteName)?["AppleLanguages"] as? [String], ["en-GB"])
-        settings.setAppLanguage(.turkish)
+        settings.setAppLanguage(.simplifiedChinese)
         XCTAssertFalse(settings.appLanguageNeedsRestart)
 
         defaults.removeObject(forKey: "AppleLanguages")
         settings.refreshAppLanguage()
-        XCTAssertEqual(settings.appLanguage, .system)
-        XCTAssertTrue(settings.appLanguageNeedsRestart)
+        let systemLanguage = AppLanguage(preferredLanguages: Locale.preferredLanguages)
+        XCTAssertEqual(settings.appLanguage, systemLanguage)
+        XCTAssertEqual(settings.appLanguageNeedsRestart, systemLanguage != .simplifiedChinese)
     }
 
     @MainActor
@@ -71,11 +75,12 @@ final class SettingsStoreTests: XCTestCase {
         defaults.set("tr", forKey: "AppleLanguages")
         let original = defaults.persistentDomain(forName: suiteName) as NSDictionary?
         let settings = SettingsStore(defaults: defaults, preferencesDomain: suiteName)
-        XCTAssertEqual(settings.appLanguage, .system)
+        XCTAssertEqual(settings.appLanguage, AppLanguage(preferredLanguages: Locale.preferredLanguages))
         XCTAssertEqual(defaults.persistentDomain(forName: suiteName) as NSDictionary?, original)
-        XCTAssertEqual(AppLanguage(preferredLanguages: []), .system)
-        XCTAssertEqual(AppLanguage(preferredLanguages: ["fr", "tr-TR"]), .turkish)
+        XCTAssertEqual(AppLanguage(preferredLanguages: []), AppLanguage(preferredLanguages: Locale.preferredLanguages))
+        XCTAssertEqual(AppLanguage(preferredLanguages: ["fr", "zh-CN"]), .simplifiedChinese)
         XCTAssertEqual(AppLanguage(preferredLanguages: ["fr"]), .english)
+        XCTAssertEqual(AppLanguage(preferredLanguages: ["tr-TR"]), .english)
     }
 
     @MainActor

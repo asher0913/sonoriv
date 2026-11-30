@@ -8,7 +8,7 @@ A menu bar app for Sony Bluetooth headphones, earbuds and speakers.
 - Touch controls, device settings and earbud fit tests where supported.
 - Experimental LDAC playback with Apple Music sample-rate matching and a fixed 44.1 kHz Spotify mode.
 - Optional app-only LDAC playback for Apple Music or Spotify.
-- English and Turkish interfaces.
+- Simplified Chinese and English interfaces.
 
 The inherited controls were primarily tested on WF-1000XM5. The LDAC playback
 source and exclusive playback were tested on WH-1000XM5. Other models are

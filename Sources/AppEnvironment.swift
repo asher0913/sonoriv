@@ -154,6 +154,9 @@ final class AppEnvironment {
             let suiteName = "dev.baglayan.Acouplet.ui-testing"
             let defaults = UserDefaults(suiteName: suiteName) ?? .standard
             defaults.removePersistentDomain(forName: suiteName)
+            if CommandLine.arguments.contains("--ldac-settings") {
+                defaults.set(true, forKey: "preferences.experimentalLDACEnabled")
+            }
             if CommandLine.arguments.contains("--bluetooth-permission-pending") {
                 let headphones = SonyHeadphonesController(startAutomatically: false, displayOnly: true)
                 headphones.reportBluetoothAuthorization(.notDetermined)

@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory(prefix='acouplet-ldac-build-check-') as directo
     audio_info = plistlib.loads((app / 'Helpers/Acouplet Audio.app/Contents/Info.plist').read_bytes())
     assert audio_info['CFBundleIdentifier'] == 'dev.baglayan.Acouplet.ldac-audio'
     assert audio_info['LSMinimumSystemVersion'] == '15.4' and audio_info['CFBundleVersion'] == '245'
-    for language in ('en', 'tr'):
+    for language in ('en', 'zh-Hans'):
         main_path = app / 'Resources' / (language + '.lproj') / 'InfoPlist.strings'
         audio_path = app / 'Helpers/Acouplet Audio.app/Contents/Resources' / (language + '.lproj') / 'InfoPlist.strings'
         main_strings = json.loads(subprocess.check_output(['/usr/bin/plutil', '-convert', 'json', '-o', '-', str(main_path)]))
@@ -129,7 +129,7 @@ with tempfile.TemporaryDirectory(prefix='acouplet-ldac-build-check-') as directo
         (root / 'derived/LDAC').mkdir(parents=True, exist_ok=True)
         subprocess.run(['/bin/sh', str(script)], env={**environment, **exclusion}, check=True)
         assert log.read_bytes() == previous_log
-        for language in ('en', 'tr'):
+        for language in ('en', 'zh-Hans'):
             path = app / 'Resources' / (language + '.lproj') / 'InfoPlist.strings'
             strings = json.loads(subprocess.check_output(['/usr/bin/plutil', '-convert', 'json', '-o', '-', str(path)]))
             assert set(strings) == {'NSBluetoothAlwaysUsageDescription'}

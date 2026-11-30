@@ -10,10 +10,10 @@
             "value": "Play Mac audio through your headphones using LDAC. Ordinary playback is temporarily muted while LDAC is on and resumes when it stops. Audio is streamed locally and is not recorded to a file."
           }
         },
-        "tr": {
+        "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mac’inizdeki sesi LDAC kullanarak kulaklığınızdan çalın. LDAC açıkken normal ses çalma geçici olarak sessize alınır ve LDAC durdurulduğunda devam eder. Ses yerel olarak aktarılır ve dosyaya kaydedilmez."
+            "value": "通过 LDAC 将 Mac 音频传输到耳机。开启 LDAC 时，普通音频输出会暂时静音，关闭后恢复。音频仅在本机传输，不会保存为文件。"
           }
         }
       }

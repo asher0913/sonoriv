@@ -61,18 +61,18 @@ final class AppUITests: XCTestCase {
     func testSoundSettingsUsesSystemAccent() throws {
         let app = XCUIApplication()
         defer { app.terminate() }
-        for (appearance, language, accent) in [("light", "en", "0"), ("dark", "tr", "0"),
-                                                ("light", "tr", "3"), ("dark", "en", "3")] {
+        for (appearance, language, accent) in [("light", "en", "0"), ("dark", "zh-Hans", "0"),
+                                                ("light", "zh-Hans", "3"), ("dark", "en", "3")] {
             app.launchArguments = ["-ui-testing", "--ui-test-host", "--\(appearance)-appearance",
                                    "-AppleAccentColor", accent, "-AppleLanguages", "(\(language))"]
             app.launch()
             app.typeKey(",", modifierFlags: .command)
             let window = app.windows["com_apple_SwiftUI_Settings_window"]
             XCTAssertTrue(window.waitForExistence(timeout: 5))
-            let tab = window.toolbars.buttons[language == "tr" ? "Kulaklıklar" : "Headphones"]
+            let tab = window.toolbars.buttons[language == "zh-Hans" ? "耳机" : "Headphones"]
             XCTAssertTrue(tab.waitForExistence(timeout: 3))
             tab.click()
-            let label = language == "tr" ? "Ses Ayarları…" : "Sound Settings…"
+            let label = language == "zh-Hans" ? "声音设置…" : "Sound Settings…"
             let link = window.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
             XCTAssertTrue(link.waitForExistence(timeout: 3))
             XCTAssertTrue(link.isHittable)
@@ -300,28 +300,28 @@ final class AppUITests: XCTestCase {
     func testAppLanguagePickerKeepsNativeLanguageNamesAndShowsRestartHint() {
         let app = XCUIApplication()
         defer { app.terminate() }
-        for (language, systemLabel) in [("en", "System Default"), ("tr", "Sistem Saptanmışı")] {
+        for (language, current, other) in [("en", "English", "简体中文"), ("zh-Hans", "简体中文", "English")] {
             app.launchArguments = ["-ui-testing", "--ui-test-host", "-AppleLanguages", "(\(language))"]
             app.launch()
             app.typeKey(",", modifierFlags: .command)
             let window = app.windows["com_apple_SwiftUI_Settings_window"]
             XCTAssertTrue(window.waitForExistence(timeout: 5))
-            let generalTab = window.toolbars.buttons[language == "tr" ? "Genel" : "General"]
+            let generalTab = window.toolbars.buttons[language == "zh-Hans" ? "通用" : "General"]
             XCTAssertTrue(generalTab.waitForExistence(timeout: 3))
             generalTab.click()
             let picker = window.popUpButtons["settings.appLanguage"]
             XCTAssertTrue(picker.waitForExistence(timeout: 3))
-            XCTAssertEqual(picker.value as? String, systemLabel)
+            XCTAssertEqual(picker.value as? String, current)
             XCTAssertFalse(window.staticTexts["settings.appLanguageRestart"].exists)
             picker.click()
-            app.menuItems["Türkçe"].click()
-            XCTAssertEqual(picker.value as? String, "Türkçe")
+            let otherOption = app.menuItems[other].firstMatch
+            XCTAssertTrue(otherOption.waitForExistence(timeout: 3))
+            XCTAssertEqual(Set(app.menuItems.allElementsBoundByIndex.map(\.label)), Set([current, other]))
+            otherOption.click()
+            XCTAssertEqual(picker.value as? String, other)
             XCTAssertTrue(window.staticTexts["settings.appLanguageRestart"].waitForExistence(timeout: 3))
             picker.click()
-            app.menuItems["English"].click()
-            XCTAssertEqual(picker.value as? String, "English")
-            picker.click()
-            app.menuItems[systemLabel].click()
+            app.menuItems[current].firstMatch.click()
             XCTAssertFalse(window.staticTexts["settings.appLanguageRestart"].exists)
             app.terminate()
         }
@@ -403,27 +403,24 @@ final class AppUITests: XCTestCase {
     func testLDACPlaybackSourceAndExclusiveSettings() {
         let app = XCUIApplication()
         defer { app.terminate() }
-        app.launchArguments = ["-ui-testing", "--ui-test-host", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-ui-testing", "--ui-test-host", "--ldac-settings", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         app.typeKey(",", modifierFlags: .command)
         let settings = app.windows["com_apple_SwiftUI_Settings_window"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
-        let enable = settings.checkBoxes["experimental.ldac"]
+        selectSettingsPane("general", in: settings)
         let scroll = settings.scrollViews.firstMatch
-        for _ in 0..<6 where !enable.isHittable { scroll.scroll(byDeltaX: 0, deltaY: -250) }
-        XCTAssertTrue(enable.isHittable)
-        enable.click()
-
         let source = settings.popUpButtons["ldac.playbackSource"]
         let rate = settings.popUpButtons["ldac.sampleRate"]
         let exclusive = settings.checkBoxes["ldac.exclusivePlayback"]
-        for _ in 0..<4 where !source.isHittable || !rate.isHittable { scroll.scroll(byDeltaX: 0, deltaY: -180) }
-        XCTAssertTrue(rate.exists)
+        for _ in 0..<8 where !source.isHittable || !rate.isHittable { scroll.scroll(byDeltaX: 0, deltaY: -220) }
+        XCTAssertTrue(source.isHittable)
+        XCTAssertTrue(rate.isHittable)
         XCTAssertFalse(exclusive.exists)
 
         func select(_ name: String) {
             source.click()
-            let item = source.menuItems[name].firstMatch
+            let item = app.menuItems[name].firstMatch
             XCTAssertTrue(item.waitForExistence(timeout: 3))
             item.click()
         }
@@ -431,6 +428,8 @@ final class AppUITests: XCTestCase {
         select("Apple Music")
         XCTAssertTrue(exclusive.waitForExistence(timeout: 3))
         XCTAssertFalse(rate.exists)
+        for _ in 0..<4 where !exclusive.isHittable { scroll.scroll(byDeltaX: 0, deltaY: -100) }
+        XCTAssertTrue(exclusive.isHittable)
         exclusive.click()
         XCTAssertEqual((exclusive.value as? NSNumber)?.intValue, 1)
         select("Spotify")
@@ -446,22 +445,22 @@ final class AppUITests: XCTestCase {
     #endif
 
     @MainActor
-    func testTurkishSettingsAndUpdatesUseNativeLocalization() {
+    func testChineseSettingsAndUpdatesUseNativeLocalization() {
         let app = XCUIApplication()
         defer { app.terminate() }
-        app.launchArguments = ["-ui-testing", "--ui-test-host", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launchArguments = ["-ui-testing", "--ui-test-host", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
         let panel = app.windows["Headphone Controls"]
-        let noise = panel.staticTexts["Gürültü Denetimi"]
+        let noise = panel.staticTexts["噪声控制"]
         XCTAssertTrue(noise.waitForExistence(timeout: 5))
         XCTAssertTrue(panel.frame.contains(noise.frame))
-        panel.buttons["Ayarlar…"].click()
+        app.typeKey(",", modifierFlags: .command)
         let window = app.windows["com_apple_SwiftUI_Settings_window"]
         XCTAssertTrue(window.waitForExistence(timeout: 5))
         let panes = [
-            ("Genel", ["Pil yüzdesini göster", "Otomatik yeniden bağlan", "Oturum açıldığında başlat"]),
-            ("Kulaklıklar", ["Aygıt", "Kulaklık kodeği", "Bağlantı tercihi"]),
-            ("İleri Düzey", ["Bluetooth adresi", "Sony denetimi", "Protokol"]),
+            ("通用", ["显示电池百分比", "自动重新连接", "登录时启动"]),
+            ("耳机", ["设备", "耳机编解码器", "连接偏好"]),
+            ("高级", ["蓝牙地址", "索尼控制", "协议"]),
         ]
         var generalFrame = CGRect.zero
         for (title, labels) in panes {
@@ -476,13 +475,13 @@ final class AppUITests: XCTestCase {
                 XCTAssertGreaterThan(text.frame.width, 0)
                 XCTAssertTrue(window.frame.contains(text.frame), "\(title) clips \(label): \(text.frame)")
             }
-            if title == "Genel" {
+            if title == "通用" {
                 generalFrame = window.frame
-                let check = window.buttons["Güncellemeleri Denetle…"]
+                let check = window.buttons["检查更新…"]
                 XCTAssertTrue(check.waitForExistence(timeout: 3))
                 let version = window.staticTexts["settings.version"]
                 XCTAssertTrue(version.exists)
-                XCTAssertTrue(version.label.hasPrefix("Sürüm 0.") || (version.value as? String)?.hasPrefix("Sürüm 0.") == true,
+                XCTAssertTrue(version.label.hasPrefix("版本 0.") || (version.value as? String)?.hasPrefix("版本 0.") == true,
                               version.debugDescription)
                 XCTAssertTrue(window.frame.contains(version.frame))
                 let versionFrame = version.frame
@@ -490,13 +489,13 @@ final class AppUITests: XCTestCase {
                     XCTAssertLessThan(window.staticTexts[label].firstMatch.frame.maxY, version.frame.minY)
                 }
                 let initial = XCTAttachment(screenshot: window.screenshot())
-                initial.name = "Turkish Settings — Genel, initial viewport"
+                initial.name = "Chinese Settings — General, initial viewport"
                 initial.lifetime = .keepAlways
                 add(initial)
                 for _ in 0..<6 where !check.isHittable || check.frame.maxY >= version.frame.minY {
                     window.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -250)
                 }
-                for label in ["Güncellemeleri otomatik denetle", "Güncellemeleri otomatik indir ve yükle"] {
+                for label in ["自动检查更新", "自动下载并安装更新"] {
                     let text = window.staticTexts[label].firstMatch
                     XCTAssertTrue(text.waitForExistence(timeout: 3), label)
                     XCTAssertTrue(text.isHittable, label)
@@ -513,7 +512,7 @@ final class AppUITests: XCTestCase {
                 XCTAssertEqual(window.frame.width, generalFrame.width, accuracy: 1)
             }
             let attachment = XCTAttachment(screenshot: window.screenshot())
-            attachment.name = "Turkish Settings — \(title), simulated headphones"
+            attachment.name = "Chinese Settings — \(title), simulated headphones"
             attachment.lifetime = .keepAlways
             add(attachment)
         }
@@ -1079,7 +1078,7 @@ final class AppUITests: XCTestCase {
         XCTAssertTrue(dashboard.waitForNonExistence(timeout: 3))
         status.click()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 3))
-        finder.menuBars.menuBarItems["Finder"].click()
+        finder.menuBars.firstMatch.menuBarItems.element(boundBy: 1).click()
         XCTAssertTrue(dashboard.waitForNonExistence(timeout: 3))
         finder.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
         status.click()
@@ -1087,7 +1086,7 @@ final class AppUITests: XCTestCase {
         app.menuButtons["More"].click()
         XCTAssertTrue(app.menuItems["Custom Equalizer…"].waitForExistence(timeout: 2))
         XCTAssertTrue(dashboard.exists)
-        finder.menuBars.menuBarItems["Finder"].click()
+        finder.menuBars.firstMatch.menuBarItems.element(boundBy: 1).click()
         XCTAssertTrue(app.menuItems["Custom Equalizer…"].waitForNonExistence(timeout: 3))
         XCTAssertTrue(dashboard.waitForNonExistence(timeout: 3))
         finder.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
@@ -2324,9 +2323,9 @@ final class AppUITests: XCTestCase {
     func testOptionalTouchAndSystemReadTimeoutsShowLocalizedErrorsAndRefreshRecovery() {
         let app = XCUIApplication(bundleIdentifier: "dev.baglayan.Acouplet.debug")
         defer { app.terminate() }
-        for (language, systemRead) in [("en", false), ("en", true), ("tr", false), ("tr", true)] {
+        for (language, systemRead) in [("en", false), ("en", true), ("zh-Hans", false), ("zh-Hans", true)] {
             app.launchArguments = ["-ui-testing", "--ui-test-host", "--gallery-model", "wfXM5", "--optional-read-timeout",
-                                   "-AppleLanguages", "(\(language))", "-AppleLocale", language == "tr" ? "tr_TR" : "en_US"]
+                                   "-AppleLanguages", "(\(language))", "-AppleLocale", language == "zh-Hans" ? "zh_CN" : "en_US"]
             if systemRead { app.launchArguments.append("--optional-system-read-timeout") }
             app.launch()
             let panel = app.windows["Headphone Controls"]
@@ -2340,12 +2339,12 @@ final class AppUITests: XCTestCase {
             panel.buttons["test.optionalRead.settings"].click()
             let settings = app.windows["com_apple_SwiftUI_Settings_window"]
             XCTAssertTrue(settings.waitForExistence(timeout: 3))
-            settings.toolbars.buttons[language == "tr" ? "Kulaklıklar" : "Headphones"].click()
-            let message = language == "tr" ? "Kulaklık ayarları alınamadı. Yeniden denemek için yenileyin."
+            settings.toolbars.buttons[language == "zh-Hans" ? "耳机" : "Headphones"].click()
+            let message = language == "zh-Hans" ? "未接收到耳机设置。刷新后重试。"
                 : "Headphone settings were not received. Refresh to try again."
             let errors = settings.staticTexts.matching(NSPredicate(format: "value == %@ OR label == %@", message, message))
             XCTAssertEqual(errors.count, 1, settings.debugDescription)
-            XCTAssertFalse(settings.staticTexts[language == "tr" ? "Dokunma denetimleri okunuyor…" : "Reading touch controls…"].exists)
+            XCTAssertFalse(settings.staticTexts[language == "zh-Hans" ? "正在读取触控设置…" : "Reading touch controls…"].exists)
             if systemRead { XCTAssertFalse(settings.switches["system.1"].exists) }
             let hierarchy = XCTAttachment(string: settings.debugDescription)
             hierarchy.name = "Optional read timeout — \(language), setting error"
@@ -2359,7 +2358,7 @@ final class AppUITests: XCTestCase {
             XCTAssertTrue(settings.frame.contains(error.frame))
             captureGalleryScreenshot(settings.screenshot(), named: "Optional read timeout — \(language), \(systemRead ? "system" : "touch") error")
             panel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 12)).click()
-            let refresh = panel.buttons[language == "tr" ? "Kulaklık durumunu yenile" : "Refresh headphone status"]
+            let refresh = panel.buttons[language == "zh-Hans" ? "刷新耳机状态" : "Refresh headphone status"]
             XCTAssertTrue(refresh.isEnabled)
             XCTAssertTrue(refresh.isHittable)
             refresh.click()
@@ -2395,9 +2394,9 @@ final class AppUITests: XCTestCase {
     func testLegacyReadTimeoutErrorsSurviveReusedHandshakeAndRecover() {
         let app = XCUIApplication(bundleIdentifier: "dev.baglayan.Acouplet.debug")
         defer { app.terminate() }
-        for language in ["en", "tr"] {
+        for language in ["en", "zh-Hans"] {
             app.launchArguments = ["-ui-testing", "--ui-test-host", "--gallery-model", "whXM3", "--optional-read-timeout",
-                                   "-AppleLanguages", "(\(language))", "-AppleLocale", language == "tr" ? "tr_TR" : "en_US"]
+                                   "-AppleLanguages", "(\(language))", "-AppleLocale", language == "zh-Hans" ? "zh_CN" : "en_US"]
             app.launch()
             let panel = app.windows["Headphone Controls"]
             XCTAssertTrue(panel.waitForExistence(timeout: 5))
@@ -2410,9 +2409,9 @@ final class AppUITests: XCTestCase {
             panel.buttons["test.optionalRead.settings"].click()
             let settings = app.windows["com_apple_SwiftUI_Settings_window"]
             XCTAssertTrue(settings.waitForExistence(timeout: 3))
-            settings.toolbars.buttons[language == "tr" ? "Kulaklıklar" : "Headphones"].click()
-            let messages = language == "tr"
-                ? ["DSEE ayarları kullanılamıyor.", "Çevresel Ses (VPT) ayarları kullanılamıyor."]
+            settings.toolbars.buttons[language == "zh-Hans" ? "耳机" : "Headphones"].click()
+            let messages = language == "zh-Hans"
+                ? ["DSEE 设置不可用。", "环绕声 (VPT) 设置不可用。"]
                 : ["DSEE settings are unavailable.", "Surround (VPT) settings are unavailable."]
             for phase in ["expired", "reused handshake"] {
                 if phase == "reused handshake" {
@@ -2432,8 +2431,8 @@ final class AppUITests: XCTestCase {
                 }
                 XCTAssertFalse(settings.popUpButtons["audio.dsee"].isEnabled)
                 XCTAssertFalse(settings.popUpButtons["audio.surround"].isEnabled)
-                XCTAssertEqual(settings.popUpButtons["audio.dsee"].value as? String, language == "tr" ? "Bilinmiyor" : "Unknown")
-                XCTAssertEqual(settings.popUpButtons["audio.surround"].value as? String, language == "tr" ? "Bilinmiyor" : "Unknown")
+                XCTAssertEqual(settings.popUpButtons["audio.dsee"].value as? String, language == "zh-Hans" ? "未知" : "Unknown")
+                XCTAssertEqual(settings.popUpButtons["audio.surround"].value as? String, language == "zh-Hans" ? "未知" : "Unknown")
                 captureGalleryScreenshot(settings.screenshot(), named: "Legacy optional read timeout — \(language), \(phase)")
             }
             panel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 12)).click()
@@ -2447,9 +2446,9 @@ final class AppUITests: XCTestCase {
             XCTAssertTrue(dsee.isHittable)
             XCTAssertTrue(surround.isHittable)
             surround.click()
-            app.menuItems[language == "tr" ? "Konser Salonu" : "Concert Hall"].click()
+            app.menuItems[language == "zh-Hans" ? "音乐厅" : "Concert Hall"].click()
             XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
-                predicate: NSPredicate(format: "value == %@", language == "tr" ? "Konser Salonu" : "Concert Hall"), object: surround
+                predicate: NSPredicate(format: "value == %@", language == "zh-Hans" ? "音乐厅" : "Concert Hall"), object: surround
             )], timeout: 3), .completed)
             captureGalleryScreenshot(settings.screenshot(), named: "Legacy optional read timeout — \(language), recovered native picker")
             app.terminate()
@@ -2460,9 +2459,9 @@ final class AppUITests: XCTestCase {
     func testControlConnectionFailurePersistsUntilControlsReturn() {
         let app = XCUIApplication()
         defer { app.terminate() }
-        for language in ["en", "tr"] {
+        for language in ["en", "zh-Hans"] {
             app.launchArguments = ["-ui-testing", "--ui-test-host", "--connection-lifecycle", "-AppleLanguages", "(\(language))",
-                                   "-AppleLocale", language == "tr" ? "tr_TR" : "en_US"]
+                                   "-AppleLocale", language == "zh-Hans" ? "zh_CN" : "en_US"]
             app.launch()
             let window = app.windows["Headphone Controls"]
             XCTAssertTrue(window.waitForExistence(timeout: 5))
@@ -2471,9 +2470,9 @@ final class AppUITests: XCTestCase {
             window.buttons["test.controlsBusy"].click()
             let status = window.descendants(matching: .any).matching(identifier: "headphones.connectionStatus").firstMatch
             XCTAssertTrue(status.waitForExistence(timeout: 3))
-            XCTAssertEqual(status.value as? String ?? status.label, language == "tr" ? "Denetimlere bağlanılamadı" : "Couldn’t connect to controls")
+            XCTAssertEqual(status.value as? String ?? status.label, language == "zh-Hans" ? "无法连接耳机控制" : "Couldn’t connect to controls")
             let retry = window.buttons["headphones.connect"]
-            XCTAssertEqual(retry.label, language == "tr" ? "Yeniden Dene" : "Retry")
+            XCTAssertEqual(retry.label, language == "zh-Hans" ? "重试" : "Retry")
             XCTAssertTrue(retry.isEnabled)
             XCTAssertEqual(status.frame.midY, retry.frame.midY, accuracy: 1)
             XCTAssertTrue(window.frame.contains(status.frame))
@@ -2486,7 +2485,7 @@ final class AppUITests: XCTestCase {
             XCTAssertTrue(retry.exists)
             XCTAssertTrue(retry.isEnabled)
             XCTAssertTrue(guidance.exists)
-            XCTAssertEqual(status.value as? String ?? status.label, language == "tr" ? "Denetimlere bağlanılamadı" : "Couldn’t connect to controls")
+            XCTAssertEqual(status.value as? String ?? status.label, language == "zh-Hans" ? "无法连接耳机控制" : "Couldn’t connect to controls")
             XCTAssertFalse(status.waitForNonExistence(timeout: 2.5))
             XCTAssertFalse(success.exists)
             captureGalleryScreenshot(window.screenshot(), named: "Controls — connection unavailable — \(language)")
@@ -3171,7 +3170,7 @@ final class AppUITests: XCTestCase {
 
     @MainActor
     func testStandaloneClearBassUsesAdvertisedRangeWithoutWideningDesktopControls() {
-        for (model, language) in [("whXM4", "(en)"), ("whXM5", "(tr)")] {
+        for (model, language) in [("whXM4", "(en)"), ("whXM5", "(zh-Hans)")] {
             let app = XCUIApplication()
             app.launchArguments = ["-ui-testing", "--ui-test-host", "--gallery-model", model, "--bass-boost", "-AppleLanguages", language]
             app.launch()
@@ -3192,7 +3191,7 @@ final class AppUITests: XCTestCase {
 
             panel.buttons["menu.settings"].click()
             let window = app.windows["com_apple_SwiftUI_Settings_window"]
-            selectSettingsPane(language == "(tr)" ? "kulaklıklar" : "headphones", in: window)
+            selectSettingsPane(language == "(zh-Hans)" ? "耳机" : "headphones", in: window)
             let setting = window.sliders["audio.clearBass"]
             XCTAssertTrue(setting.waitForExistence(timeout: 5))
             XCTAssertEqual(setting.label, "Clear Bass")
@@ -3489,23 +3488,23 @@ final class AppUITests: XCTestCase {
     func testFindEarbudsIsHiddenForUnqualifiedFirmwareAndModels() {
         let app = XCUIApplication()
         defer { app.terminate() }
-        for (model, language, appearance) in [("wfXM5", "en", "light"), ("wfXM4", "tr", "dark")] {
+        for (model, language, appearance) in [("wfXM5", "en", "light"), ("wfXM4", "zh-Hans", "dark")] {
             app.launchArguments = ["-ui-testing", "--ui-test-host", "--gallery-model", model,
                                    "--\(appearance)-appearance", "-AppleLanguages", "(\(language))",
-                                   "-AppleLocale", language == "tr" ? "tr_TR" : "en_US"]
+                                   "-AppleLocale", language == "zh-Hans" ? "zh_CN" : "en_US"]
             app.launch()
             let panel = app.windows["Headphone Controls"]
             XCTAssertTrue(panel.waitForExistence(timeout: 5))
             panel.buttons["menu.settings"].click()
             let settings = app.windows["com_apple_SwiftUI_Settings_window"]
             XCTAssertTrue(settings.waitForExistence(timeout: 3))
-            let tab = settings.toolbars.buttons[language == "tr" ? "Kulaklıklar" : "Headphones"]
+            let tab = settings.toolbars.buttons[language == "zh-Hans" ? "耳机" : "Headphones"]
             XCTAssertTrue(tab.waitForExistence(timeout: 3))
             tab.click()
             let device = settings.staticTexts["headphones.deviceName"]
             XCTAssertTrue(device.waitForExistence(timeout: 3))
             XCTAssertEqual(device.value as? String, model == "wfXM5" ? "WF-1000XM5" : "WF-1000XM4")
-            let heading = language == "tr" ? "Kulaklıkları Bul" : "Find Earbuds"
+            let heading = language == "zh-Hans" ? "查找耳机" : "Find Earbuds"
             let scroll = settings.scrollViews.firstMatch
             for _ in 0..<4 {
                 XCTAssertFalse(settings.buttons["finder.open"].exists)
@@ -3522,16 +3521,16 @@ final class AppUITests: XCTestCase {
     func testFindEarbudsDisclosesUnavailableWearDetection() {
         let app = XCUIApplication()
         defer { app.terminate() }
-        for language in ["en", "tr"] {
+        for language in ["en", "zh-Hans"] {
             app.launchArguments = ["-ui-testing", "--ui-test-host", "--gallery-model", "wfXM5", "--finder-no-wear-sensor",
-                                   "-AppleLanguages", "(\(language))", "-AppleLocale", language == "tr" ? "tr_TR" : "en_US"]
+                                   "-AppleLanguages", "(\(language))", "-AppleLocale", language == "zh-Hans" ? "zh_CN" : "en_US"]
             app.launch()
             let panel = app.windows["Headphone Controls"]
             XCTAssertTrue(panel.waitForExistence(timeout: 5))
             panel.buttons["menu.settings"].click()
             let settings = app.windows["com_apple_SwiftUI_Settings_window"]
             XCTAssertTrue(settings.waitForExistence(timeout: 3))
-            let tab = settings.toolbars.buttons[language == "tr" ? "Kulaklıklar" : "Headphones"]
+            let tab = settings.toolbars.buttons[language == "zh-Hans" ? "耳机" : "Headphones"]
             XCTAssertTrue(tab.waitForExistence(timeout: 3))
             tab.click()
             let open = settings.buttons["finder.open"]
@@ -3542,8 +3541,8 @@ final class AppUITests: XCTestCase {
             open.click()
             let warning = app.staticTexts["finder.wearingUnavailable"]
             XCTAssertTrue(warning.waitForExistence(timeout: 3))
-            let expected = language == "tr"
-                ? "Sonoriv, bu kulaklıkların kulağınızda olup olmadığını algılayamıyor."
+            let expected = language == "zh-Hans"
+                ? "Sonoriv 无法检测这两只耳机是否已佩戴。"
                 : "Sonoriv can’t detect whether these earbuds are in your ears."
             XCTAssertEqual(warning.value as? String, expected)
             XCTAssertTrue(settings.frame.contains(warning.frame))
@@ -3680,17 +3679,17 @@ final class AppUITests: XCTestCase {
     func testFindEarbudsWearingConfirmationDefaultsToCancelAndWarnsOnlySelectedEarbud() {
         let app = XCUIApplication()
         defer { app.terminate() }
-        for (language, appearance, target) in [("en", "light", "left"), ("tr", "dark", "right")] {
+        for (language, appearance, target) in [("en", "light", "left"), ("zh-Hans", "dark", "right")] {
             app.launchArguments = ["-ui-testing", "--ui-test-host", "--gallery-model", "wfXM5", "--finder-worn", "--finder-auth-success",
                                    "--\(appearance)-appearance", "-AppleLanguages", "(\(language))",
-                                   "-AppleLocale", language == "tr" ? "tr_TR" : "en_US"]
+                                   "-AppleLocale", language == "zh-Hans" ? "zh_CN" : "en_US"]
             app.launch()
             let panel = app.windows["Headphone Controls"]
             XCTAssertTrue(panel.waitForExistence(timeout: 5))
             panel.buttons["menu.settings"].click()
             let settings = app.windows["com_apple_SwiftUI_Settings_window"]
             XCTAssertTrue(settings.waitForExistence(timeout: 3))
-            let tab = settings.toolbars.buttons[language == "tr" ? "Kulaklıklar" : "Headphones"]
+            let tab = settings.toolbars.buttons[language == "zh-Hans" ? "耳机" : "Headphones"]
             XCTAssertTrue(tab.waitForExistence(timeout: 3))
             tab.click()
             let open = settings.buttons["finder.open"]
@@ -3704,9 +3703,9 @@ final class AppUITests: XCTestCase {
             let stop = settings.buttons["finder.stop"]
             let warning = settings.descendants(matching: .any)["finder.\(target)Warning"].firstMatch
             let otherWarning = settings.descendants(matching: .any)[target == "left" ? "finder.rightWarning" : "finder.leftWarning"].firstMatch
-            let playSound = language == "tr" ? "Ses Çal" : "Play Sound"
-            let playAnyway = language == "tr" ? "Yine de Çal" : "Play Anyway"
-            let alertTitle = language == "tr" ? "Sağ kulaklık kulağa takılı olarak algılandı" : "Left earbud detected in ear"
+            let playSound = language == "zh-Hans" ? "播放声音" : "Play Sound"
+            let playAnyway = language == "zh-Hans" ? "仍要播放" : "Play Anyway"
+            let alertTitle = language == "zh-Hans" ? "检测到右耳机正在佩戴" : "Left earbud detected in ear"
             XCTAssertTrue(play.waitForExistence(timeout: 3))
             XCTAssertFalse(app.staticTexts["finder.wearingUnavailable"].exists)
             XCTAssertFalse(stop.exists)
@@ -3740,13 +3739,13 @@ final class AppUITests: XCTestCase {
                     XCTAssertTrue(verification.waitForExistence(timeout: 3))
                     XCTAssertEqual(verification.value as? Int, 0)
                     XCTAssertFalse(authorizedPlay.isEnabled)
-                    let verificationText = language == "tr"
-                        ? "Şu anda sağ kulaklığın kimsenin kulağında olmadığını onaylıyorum."
+                    let verificationText = language == "zh-Hans"
+                        ? "我确认现在无人佩戴右耳耳机。"
                         : "I verify that nobody is wearing the left earbud right now."
                     XCTAssertEqual(verification.label, verificationText)
                     captureGalleryScreenshot(settings.screenshot(), named: "find-earbuds-\(language)-\(appearance)-final-confirmation")
-                    let expectedMessage = language == "tr"
-                        ? "Şu anda bu kulaklığın kimsenin kulağında olmadığından EN UFAK BİR ŞÜPHEYE YER BIRAKMAYACAK KADAR EMİN MİSİNİZ? Bu işlem, Test User tarafından yetkilendirilmiş olarak kaydedilecek."
+                    let expectedMessage = language == "zh-Hans"
+                        ? "请再次确认：你完全确定此刻无人佩戴这只耳机吗？此操作将记录为由 Test User 授权。"
                         : "Are you ABSOLUTELY CERTAIN BEYOND ANY DOUBT that nobody is wearing the earbud right now? This action will be logged as authorized by Test User."
                     let finalMessage = app.staticTexts.matching(NSPredicate(format: "value == %@", expectedMessage)).firstMatch
                     XCTAssertTrue(finalMessage.exists)
@@ -3791,7 +3790,7 @@ final class AppUITests: XCTestCase {
             XCTAssertFalse(otherWarning.exists)
             XCTAssertTrue(stop.waitForExistence(timeout: 3))
             XCTAssertTrue(stop.isEnabled)
-            let warningText = language == "tr" ? "Bu kulaklık kulağınızdaysa DERHAL çıkarın!" : "If you’re wearing this earbud, take it out NOW!"
+            let warningText = language == "zh-Hans" ? "如果你正戴着这只耳机，请立即取下！" : "If you’re wearing this earbud, take it out NOW!"
             XCTAssertEqual(warning.label, warningText)
             XCTAssertTrue(settings.frame.contains(sheet.frame))
             XCTAssertTrue(sheet.frame.contains(warning.frame))
@@ -3805,7 +3804,7 @@ final class AppUITests: XCTestCase {
             XCTAssertTrue(warning.waitForNonExistence(timeout: 3))
             XCTAssertTrue(stop.waitForNonExistence(timeout: 3))
             XCTAssertFalse(otherWarning.exists)
-            let stopped = language == "tr" ? "Ses durduruldu." : "Sound stopped."
+            let stopped = language == "zh-Hans" ? "声音已停止。" : "Sound stopped."
             XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
                 predicate: NSPredicate(format: "label == %@ OR value == %@", stopped, stopped), object: app.staticTexts["finder.status"]
             )], timeout: 3), .completed)
@@ -4055,16 +4054,16 @@ final class AppUITests: XCTestCase {
     }
 
     @MainActor
-    func testTurkishHeadGestureSelectorFitsAndStartsPractice() {
+    func testChineseHeadGestureSelectorFitsAndStartsPractice() {
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-testing", "--ui-test-host", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launchArguments = ["-ui-testing", "--ui-test-host", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
         defer { app.terminate() }
         let panel = app.windows["Headphone Controls"]
         XCTAssertTrue(panel.waitForExistence(timeout: 5))
         panel.buttons["menu.settings"].click()
         let settingsWindow = app.windows["com_apple_SwiftUI_Settings_window"]
-        let headphones = settingsWindow.toolbars.buttons["Kulaklıklar"]
+        let headphones = settingsWindow.toolbars.buttons["耳机"]
         XCTAssertTrue(headphones.waitForExistence(timeout: 3))
         headphones.click()
         let open = settingsWindow.buttons["gesture.open"]
@@ -4078,7 +4077,7 @@ final class AppUITests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 3))
         let heading = sheet.staticTexts["gesture.title"]
         XCTAssertTrue(sheet.frame.contains(heading.frame))
-        for label in ["Yukarı aşağı", "Sağa sola"] {
+        for label in ["点头", "摇头"] {
             let segment = sheet.radioButtons[label]
             XCTAssertTrue(segment.isHittable)
             XCTAssertTrue(sheet.frame.contains(segment.frame))
@@ -4087,9 +4086,9 @@ final class AppUITests: XCTestCase {
             XCTAssertLessThan(heading.frame.maxX, segment.frame.minX)
             segment.click()
         }
-        XCTAssertTrue(sheet.staticTexts["İleriye bakın, ardından başınızı sağa sola hareket ettirin."].exists)
+        XCTAssertTrue(sheet.staticTexts["面向前方，然后左右摇头。"].exists)
         let readyScreenshot = XCTAttachment(screenshot: sheet.screenshot())
-        readyScreenshot.name = "Turkish head gestures — ready, full selector labels"
+        readyScreenshot.name = "Chinese head gestures — ready, full selector labels"
         readyScreenshot.lifetime = .keepAlways
         add(readyScreenshot)
         let sheetFrame = sheet.frame
@@ -4097,16 +4096,16 @@ final class AppUITests: XCTestCase {
         let count = sheet.staticTexts["gesture.count"]
         XCTAssertTrue(count.waitForExistence(timeout: 3))
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "label == %@ OR value == %@", "Algılanan hareket: 1 / 3", "Algılanan hareket: 1 / 3"), object: count
+            predicate: NSPredicate(format: "label == %@ OR value == %@", "已检测到 1 / 3 次手势", "已检测到 1 / 3 次手势"), object: count
         )], timeout: 3), .completed)
         XCTAssertEqual(sheet.frame, sheetFrame)
-        for label in ["Yukarı aşağı", "Sağa sola"] {
+        for label in ["点头", "摇头"] {
             let segment = sheet.radioButtons[label]
             XCTAssertTrue(segment.isHittable)
             XCTAssertTrue(sheet.frame.contains(segment.frame))
         }
         let practicingScreenshot = XCTAttachment(screenshot: sheet.screenshot())
-        practicingScreenshot.name = "Turkish head gestures — practicing, one of three"
+        practicingScreenshot.name = "Chinese head gestures — practicing, one of three"
         practicingScreenshot.lifetime = .keepAlways
         add(practicingScreenshot)
         sheet.buttons["gesture.cancel"].click()

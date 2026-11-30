@@ -11,11 +11,12 @@ def read_catalog(path):
     catalog = json.loads(path.read_text())
     assert catalog['sourceLanguage'] == 'en'
     for key, entry in catalog['strings'].items():
+        assert set(entry['localizations']) == {'en', 'zh-Hans'}, 'Unexpected localizations: ' + key
         english = entry['localizations']['en']['stringUnit']['value']
-        turkish = entry['localizations']['tr']['stringUnit']['value']
-        assert turkish, 'Empty Turkish translation: ' + key
-        assert placeholders(english) == placeholders(turkish), 'Changed placeholders: ' + key
-        assert entry['localizations']['tr']['stringUnit']['state'] == 'translated', key
+        chinese = entry['localizations']['zh-Hans']['stringUnit']['value']
+        assert chinese, 'Empty Simplified Chinese translation: ' + key
+        assert placeholders(english) == placeholders(chinese), 'Changed placeholders: ' + key
+        assert entry['localizations']['zh-Hans']['stringUnit']['state'] == 'translated', key
     return catalog
 
 
@@ -30,7 +31,7 @@ def check_catalog(root):
 
 
 def check_table(resources, catalog, table, exact=False):
-    for language in ['en', 'tr']:
+    for language in ['en', 'zh-Hans']:
         path = resources / (language + '.lproj') / (table + '.strings')
         actual = json.loads(subprocess.check_output(['/usr/bin/plutil', '-convert', 'json', '-o', '-', str(path)]))
         if exact:
@@ -95,4 +96,4 @@ if __name__ == '__main__':
         check_extraction(Path(sys.argv[2]), catalog)
     else:
         print('Native compiler interpolation coverage not checked; pass the built app and its Objects-normal/<arch> directory')
-    print('English fallback, Turkish coverage and format placeholders: passed (' + str(len(catalog['strings'])) + ' keys)')
+    print('English fallback, Simplified Chinese coverage and format placeholders: passed (' + str(len(catalog['strings'])) + ' keys)')

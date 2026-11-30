@@ -51,7 +51,7 @@ mkdir -p "$ldac_audio/Contents/MacOS"
 /bin/cp "$ldac_source/AcoupletAudio.Info.plist" "$ldac_audio/Contents/Info.plist"
 /usr/bin/plutil -replace CFBundleVersion -string "$CURRENT_PROJECT_VERSION" "$ldac_audio/Contents/Info.plist"
 /usr/bin/xcrun xcstringstool compile "$ldac_source/Resources/InfoPlist.xcstrings" --output-directory "$ldac_audio/Contents/Resources"
-for ldac_language in en tr; do
+for ldac_language in en zh-Hans; do
     ldac_audio_description="$(/usr/bin/plutil -extract NSAudioCaptureUsageDescription raw -o - "$ldac_audio/Contents/Resources/$ldac_language.lproj/InfoPlist.strings")"
     /usr/bin/plutil -insert NSAudioCaptureUsageDescription -string "$ldac_audio_description" "$ldac_resources/$ldac_language.lproj/InfoPlist.strings"
 done

@@ -9,24 +9,19 @@ struct SavedEqualizerProfile: Codable, Equatable, Identifiable, Sendable {
 }
 
 enum AppLanguage: String, CaseIterable, Sendable {
-    case system
+    case simplifiedChinese = "zh-Hans"
     case english = "en"
-    case turkish = "tr"
 
     init(preferredLanguages: [String]?) {
-        guard let preferredLanguages, !preferredLanguages.isEmpty else {
-            self = .system
-            return
-        }
-        self = Bundle.preferredLocalizations(from: ["en", "tr"], forPreferences: preferredLanguages).first == "tr"
-            ? .turkish : .english
+        let languages = preferredLanguages.flatMap { $0.isEmpty ? nil : $0 } ?? Locale.preferredLanguages
+        let matching = Bundle.preferredLocalizations(from: ["en", "zh-Hans"], forPreferences: languages).first
+        self = matching == "zh-Hans" ? .simplifiedChinese : .english
     }
 
     var displayName: String {
         switch self {
-        case .system: String(localized: "System Default")
+        case .simplifiedChinese: "简体中文"
         case .english: "English"
-        case .turkish: "Türkçe"
         }
     }
 }
@@ -141,11 +136,7 @@ final class SettingsStore: ObservableObject {
 
     func setAppLanguage(_ language: AppLanguage) {
         appLanguage = language
-        if language == .system {
-            defaults.removeObject(forKey: Keys.appleLanguages)
-        } else {
-            defaults.set([language.rawValue], forKey: Keys.appleLanguages)
-        }
+        defaults.set([language.rawValue], forKey: Keys.appleLanguages)
     }
 
     func refreshAppLanguage() {

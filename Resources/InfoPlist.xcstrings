@@ -10,10 +10,10 @@
             "value": "Sonoriv uses Bluetooth to read and change your Sony headphone settings."
           }
         },
-        "tr": {
+        "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sonoriv, Sony kulaklığınızın ayarlarını okumak ve değiştirmek için Bluetooth kullanır."
+            "value": "Sonoriv 使用蓝牙读取和更改索尼耳机的设置。"
           }
         }
       }
