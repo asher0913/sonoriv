@@ -286,7 +286,7 @@ enum LegacyBackgroundService {
     static let policyKey = "ACOUPLET_SERVICE_POLICY"
     static let policy = "successful-exit-v1"
     static let attemptKey = "migration.backgroundService.successfulExitV1"
-    static let executablePath = "/Applications/Acouplet.app/Contents/MacOS/Acouplet"
+    static let executablePath = "/Applications/Sonoriv.app/Contents/MacOS/Acouplet"
 
     static var domain: String { "gui/\(getuid())" }
     static var plistURL: URL {
@@ -404,7 +404,7 @@ enum LegacyBackgroundService {
             var result: UInt8 = 1
             let notified = write(descriptor, &result, 1) == 1
             if oldJobRemoved {
-                try command("/usr/bin/open", ["-n", "/Applications/Acouplet.app", "--args",
+                try command("/usr/bin/open", ["-n", "/Applications/Sonoriv.app", "--args",
                                               "--background-service", "--service-migration-recovery"])
             } else if !notified {
                 throw error

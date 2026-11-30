@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if (( $# != 1 )); then
-    print -u2 "Usage: Packaging/check-service.sh '/path/to/Debug/Acouplet.app'"
+    print -u2 "Usage: Packaging/check-service.sh '/path/to/Debug/Sonoriv.app'"
     exit 1
 fi
 test_app="${1:A}"

@@ -39,7 +39,7 @@ elif name == 'xcrun':
     assert '-allowProvisioningUpdates' not in args, args
     if mode == 'build-failure': sys.exit(65)
     settings = dict(arg.split('=', 1) for arg in args if '=' in arg)
-    app = root / '.build/Build/Products/Release/Acouplet.app'
+    app = root / '.build/Build/Products/Release/Sonoriv.app'
     controls = app / 'Contents/PlugIns/Acouplet Controls.appex'
     assert not controls.exists()
     app.mkdir(parents=True, exist_ok=True)
@@ -159,7 +159,7 @@ elif name == 'codesign':
                 if mode in ('sandboxed-helper', 'inherited-helper'): entitlements['com.apple.security.app-sandbox'] = True
                 if mode == 'inherited-helper': entitlements['com.apple.security.inherit'] = True
                 if mode == 'extra-helper-entitlement': entitlements['com.apple.security.device.bluetooth'] = True
-            if mode == 'sandboxed-app' and target == root / '.build/Build/Products/Release/Acouplet.app':
+            if mode == 'sandboxed-app' and target == root / '.build/Build/Products/Release/Sonoriv.app':
                 entitlements['com.apple.security.app-sandbox'] = True
             if metadata['debuggable']: entitlements['com.apple.security.get-task-allow'] = True
             sys.stdout.buffer.write(plistlib.dumps(entitlements).replace(b'\n', b'').replace(b'\t', b''))
@@ -224,7 +224,7 @@ def check(name, signing, mode='success', succeeds=True, local=False, panes=False
             stub.write_text(stub_source)
             stub.chmod(0o755)
             source = source.replace(('/usr/sbin/' if tool == 'pkgutil' else '/usr/bin/') + tool, str(stub))
-        source = source.replace('/Applications/Acouplet.app/Contents/Info.plist', str(root / 'installed.plist'))
+        source = source.replace('/Applications/Sonoriv.app/Contents/Info.plist', str(root / 'installed.plist'))
         script = scripts / 'package.sh'
         script.write_text(source)
         (scripts / 'release-source.py').write_text(stub_source)
@@ -248,7 +248,7 @@ def check(name, signing, mode='success', succeeds=True, local=False, panes=False
         package = root / '.build/package/Acouplet'
         package.mkdir(parents=True)
         if mode == 'stale-controls':
-            (root / '.build/Build/Products/Release/Acouplet.app/Contents/PlugIns/Acouplet Controls.appex').mkdir(parents=True)
+            (root / '.build/Build/Products/Release/Sonoriv.app/Contents/PlugIns/Acouplet Controls.appex').mkdir(parents=True)
         expected_build = 2
         if mode in ('counter-restore', 'counter-persisted'):
             (root / 'installed.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': 'dev.baglayan.Acouplet', 'CFBundleVersion': '12'}))
@@ -319,7 +319,7 @@ def check(name, signing, mode='success', succeeds=True, local=False, panes=False
             assert '-allowProvisioningUpdates' not in builds[0], builds[0]
             if succeeds and identity != '-':
                 checks = [command for command in commands if '--test-requirement==anchor apple generic' in command]
-                assert [Path(command[-1]).name for command in checks] == ['Acouplet.app', 'Acouplet Battery Publisher', 'SonyNativeHUD.dylib', 'SonyNativeHUDCheck', 'Installer.xpc', 'Autoupdate', 'Updater.app', 'Sparkle.framework', 'LDACSignaling', 'LDACMediaTransport', 'SonyAudioConnection', 'LDACLogObserver', 'Acouplet Audio.app', 'AcoupletLDACOutput.driver'] + ([] if mode == 'old-sdk' else ['Acouplet Status.appex']), checks
+                assert [Path(command[-1]).name for command in checks] == ['Sonoriv.app', 'Acouplet Battery Publisher', 'SonyNativeHUD.dylib', 'SonyNativeHUDCheck', 'Installer.xpc', 'Autoupdate', 'Updater.app', 'Sparkle.framework', 'LDACSignaling', 'LDACMediaTransport', 'SonyAudioConnection', 'LDACLogObserver', 'Acouplet Audio.app', 'AcoupletLDACOutput.driver'] + ([] if mode == 'old-sdk' else ['Acouplet Status.appex']), checks
                 developer_id_checks = [command for command in commands if any('field.1.2.840.113635.100.6.1.13' in arg for arg in command)]
                 assert [Path(command[-1]).name for command in developer_id_checks] == ([] if local else [Path(command[-1]).name for command in checks]), developer_id_checks
                 assert all('--all-architectures' in command for command in developer_id_checks), developer_id_checks
@@ -327,9 +327,9 @@ def check(name, signing, mode='success', succeeds=True, local=False, panes=False
             assert commands[0][:2] == ['release-source.py', 'capture'], commands[0]
             assert any(command[:2] == ['release-source.py', 'verify'] for command in commands)
             for notice in ('LICENSE', 'THIRD-PARTY-NOTICES.md'):
-                assert (root / '.build/Build/Products/Release/Acouplet.app/Contents/Resources' / notice).read_bytes() == (root / notice).read_bytes()
+                assert (root / '.build/Build/Products/Release/Sonoriv.app/Contents/Resources' / notice).read_bytes() == (root / notice).read_bytes()
             entitlements = [command for command in commands if '--entitlements' in command]
-            assert [Path(command[-1]).name for command in entitlements] == ['Acouplet.app', 'Acouplet Battery Publisher', 'SonyNativeHUD.dylib', 'SonyNativeHUDCheck', 'Installer.xpc', 'Autoupdate', 'Updater.app', 'Sparkle.framework', 'LDACSignaling', 'LDACMediaTransport', 'SonyAudioConnection', 'LDACLogObserver', 'Acouplet Audio.app', 'AcoupletLDACOutput.driver'] + ([] if mode == 'old-sdk' else ['Acouplet Status.appex']), entitlements
+            assert [Path(command[-1]).name for command in entitlements] == ['Sonoriv.app', 'Acouplet Battery Publisher', 'SonyNativeHUD.dylib', 'SonyNativeHUDCheck', 'Installer.xpc', 'Autoupdate', 'Updater.app', 'Sparkle.framework', 'LDACSignaling', 'LDACMediaTransport', 'SonyAudioConnection', 'LDACLogObserver', 'Acouplet Audio.app', 'AcoupletLDACOutput.driver'] + ([] if mode == 'old-sdk' else ['Acouplet Status.appex']), entitlements
             if local:
                 assert previous.read_text() == 'previous package'
                 assert archive.read_text() == 'previous archive'
@@ -352,37 +352,37 @@ def check(name, signing, mode='success', succeeds=True, local=False, panes=False
             assert 'Revision: ' + 'a' * 40 in receipt and 'Source input SHA256: ' + 'c' * 64 in receipt
             assert ('Worktree: development (dirty)' if local else 'Worktree: production clean') in receipt
             if local:
-                assert 'Release app: ' + str(root / '.build/Build/Products/Release/Acouplet.app') in receipt
+                assert 'Release app: ' + str(root / '.build/Build/Products/Release/Sonoriv.app') in receipt
             else:
                 if not direct:
                     with zipfile.ZipFile(archive) as contents:
                         assert contents.read('Acouplet/Build Receipt.txt').decode() == receipt
                 assert str(root) not in receipt, receipt
-                assert 'Release app: Acouplet.app\n' in receipt
+                assert 'Release app: Sonoriv.app\n' in receipt
             for line in receipt.splitlines():
                 if not line.startswith('SHA256\t'): continue
                 _, digest, relative = line.split('\t')
-                assert hashlib.sha256((package / 'Acouplet.app' / relative).read_bytes()).hexdigest() == digest
+                assert hashlib.sha256((package / 'Sonoriv.app' / relative).read_bytes()).hexdigest() == digest
             assert receipt.count('SHA256\t') == (19 if mode == 'old-sdk' else 20)
             assert not (package / 'Acouplet LDAC Output.pkg').exists()
             assert not (package / 'Acouplet LDAC Removal.pkg').exists()
-            assert (package / 'Acouplet.app/Contents/Resources/Acouplet LDAC Removal.pkg').read_text() == 'driver-only uninstaller'
-            assert (package / 'Acouplet.app/Contents/Resources/Acouplet LDAC Output.pkg').read_text() == 'driver-only installer'
-            assert (package / 'Acouplet.app/Contents/MacOS/Acouplet').read_text() == 'resigned app'
+            assert (package / 'Sonoriv.app/Contents/Resources/Acouplet LDAC Removal.pkg').read_text() == 'driver-only uninstaller'
+            assert (package / 'Sonoriv.app/Contents/Resources/Acouplet LDAC Output.pkg').read_text() == 'driver-only installer'
+            assert (package / 'Sonoriv.app/Contents/MacOS/Acouplet').read_text() == 'resigned app'
             assert (package / 'Uninstall LDAC Output.command').is_file()
             assert 'Driver installer SHA256: ' in receipt
             distribution = 'development' if local else 'production'
             assert 'Distribution: ' + distribution in receipt and 'Configuration: Release' in receipt
-            info = plistlib.loads((package / 'Acouplet.app/Contents/Info.plist').read_bytes())
+            info = plistlib.loads((package / 'Sonoriv.app/Contents/Info.plist').read_bytes())
             assert info['AcoupletDistribution'] == distribution
-            assert not (package / 'Acouplet.app/Contents/PlugIns/Acouplet Controls.appex').exists()
+            assert not (package / 'Sonoriv.app/Contents/PlugIns/Acouplet Controls.appex').exists()
             assert not (package / 'PreferencePanes').exists()
             assert not list(package.rglob('*.prefPane'))
         else:
             if mode != 'source-drift-archive': assert previous.read_text() == 'previous package'
             assert archive.read_text() == 'previous archive'
             if mode not in ('source-drift', 'source-drift-archive'): assert not any(command[0] == 'ditto' for command in commands), commands
-            if mode == 'source-drift': assert not (package / 'Acouplet.app').exists()
+            if mode == 'source-drift': assert not (package / 'Sonoriv.app').exists()
             if mode.startswith('source-'):
                 assert commands[-1][0] == 'release-source.py'
             if mode.startswith('missing-runtime-'): assert 'must enable hardened runtime' in result.stderr, result.stderr

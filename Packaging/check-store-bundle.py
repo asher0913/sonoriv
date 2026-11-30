@@ -17,7 +17,7 @@ mach_headers = {b'\xfe\xed\xfa\xce', b'\xce\xfa\xed\xfe', b'\xfe\xed\xfa\xcf', b
 
 
 def check_bundle(artifact):
-    app = artifact / 'Products/Applications/Acouplet.app' if artifact.suffix == '.xcarchive' else artifact
+    app = artifact / 'Products/Applications/Sonoriv.app' if artifact.suffix == '.xcarchive' else artifact
     info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
     if info.get('NSSupportsLiveActivities'):
         raise ValueError('Live Activities declared in App Store Info.plist without a widget extension')

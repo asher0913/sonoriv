@@ -3,7 +3,7 @@ set -euo pipefail
 
 domain="gui/$(id -u)"
 labels=(dev.baglayan.Acouplet.agent local.xm5control.native.agent local.xm5control.agent)
-executables=("/Applications/Acouplet.app/Contents/MacOS/Acouplet" "/Applications/XM5 Control Native.app/Contents/MacOS/XM5 Control" "/Applications/XM5 Control.app/Contents/MacOS/XM5 Control")
+executables=("/Applications/Sonoriv.app/Contents/MacOS/Acouplet" "/Applications/XM5 Control Native.app/Contents/MacOS/XM5 Control" "/Applications/XM5 Control.app/Contents/MacOS/XM5 Control")
 identifiers=(dev.baglayan.Acouplet local.xm5control.native local.xm5control)
 patterns=('^/Applications/Acouplet\.app/Contents/MacOS/Acouplet( |$)' '^/Applications/XM5 Control Native\.app/Contents/MacOS/XM5 Control( |$)' '^/Applications/XM5 Control\.app/Contents/MacOS/XM5 Control( |$)')
 app_team=""

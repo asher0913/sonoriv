@@ -13,8 +13,8 @@ fi
 local_receipt="$package_dir/Local Build Receipt.txt"
 verify_local_update=false
 if [[ "$require_stopped" == true && -f "$local_receipt" ]]; then verify_local_update=true; fi
-source_app="$package_dir/Acouplet.app"
-installed_app="/Applications/Acouplet.app"
+source_app="$package_dir/Sonoriv.app"
+installed_app="/Applications/Sonoriv.app"
 installed_executable="$installed_app/Contents/MacOS/Acouplet"
 installed_controls="$installed_app/Contents/PlugIns/Acouplet Controls.appex"
 staged_app="/Applications/.Acouplet.installing-$$.app"
@@ -43,7 +43,7 @@ if (( EUID == 0 )); then
     exit 1
 fi
 if [[ ! -d "$source_app" ]]; then
-    print -u2 "Keep Install.command beside Acouplet.app in the extracted package."
+    print -u2 "Keep Install.command beside Sonoriv.app in the extracted package."
     exit 1
 fi
 if [[ ! -w /Applications ]]; then
@@ -391,7 +391,7 @@ plist_content="$(cat <<'PLIST'
     <string>dev.baglayan.Acouplet.agent</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/Applications/Acouplet.app/Contents/MacOS/Acouplet</string>
+        <string>/Applications/Sonoriv.app/Contents/MacOS/Acouplet</string>
         <string>--background-service</string>
     </array>
     <key>AssociatedBundleIdentifiers</key>

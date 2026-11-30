@@ -3670,13 +3670,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet can’t determine whether this earbud is being worn. Make sure this earbud is out of everyone’s ears before playing the loud sound."
+            "value": "Sonoriv can’t determine whether this earbud is being worn. Make sure this earbud is out of everyone’s ears before playing the loud sound."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet bu kulaklığın takılı olup olmadığını belirleyemiyor. Yüksek sesli uyarıyı çalmadan önce kulaklığın kimsenin kulağında olmadığından emin olun."
+            "value": "Sonoriv bu kulaklığın takılı olup olmadığını belirleyemiyor. Yüksek sesli uyarıyı çalmadan önce kulaklığın kimsenin kulağında olmadığından emin olun."
           }
         }
       }
@@ -3721,13 +3721,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow Acouplet to use Bluetooth in [System Settings](x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth)."
+            "value": "Allow Sonoriv to use Bluetooth in [System Settings](x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth)."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "[Sistem Ayarları](x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth) üzerinden Acouplet’in Bluetooth erişimine izin verin."
+            "value": "[Sistem Ayarları](x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth) üzerinden Sonoriv’in Bluetooth erişimine izin verin."
           }
         }
       }
@@ -4061,13 +4061,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "About Acouplet"
+            "value": "About Sonoriv"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet Hakkında"
+            "value": "Sonoriv Hakkında"
           }
         }
       }
@@ -4912,13 +4912,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sistem Ayarları → Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı → Yalnızca Sistem Sesi Kaydı bölümünde Acouplet ve Acouplet Audio’ya izin verin, ardından LDAC’yi yeniden deneyin."
+            "value": "Sistem Ayarları → Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı → Yalnızca Sistem Sesi Kaydı bölümünde Sonoriv ve Sonoriv Audio’ya izin verin, ardından LDAC’yi yeniden deneyin."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow Acouplet and Acouplet Audio in System Settings → Privacy & Security → Screen & System Audio Recording → System Audio Recording Only, then retry LDAC."
+            "value": "Allow Sonoriv and Sonoriv Audio in System Settings → Privacy & Security → Screen & System Audio Recording → System Audio Recording Only, then retry LDAC."
           }
         }
       }
@@ -4929,13 +4929,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sistem Ayarları’nda Acouplet ve Acouplet Audio’ya sistem sesi kaydı izni verin, ardından LDAC’yi yeniden deneyin."
+            "value": "Sistem Ayarları’nda Sonoriv ve Sonoriv Audio’ya sistem sesi kaydı izni verin, ardından LDAC’yi yeniden deneyin."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow system audio recording for Acouplet and Acouplet Audio in System Settings, then retry LDAC."
+            "value": "Allow system audio recording for Sonoriv and Sonoriv Audio in System Settings, then retry LDAC."
           }
         }
       }
@@ -5626,13 +5626,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet çalışırken kullanılabilir."
+            "value": "Sonoriv çalışırken kullanılabilir."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Available while Acouplet is running."
+            "value": "Available while Sonoriv is running."
           }
         }
       }
@@ -13220,13 +13220,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet’den Çık"
+            "value": "Sonoriv’den Çık"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quit Acouplet"
+            "value": "Quit Sonoriv"
           }
         }
       }
@@ -15580,13 +15580,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet’in bu kurulumunda LDAC üzerinden ses çalınamıyor."
+            "value": "Sonoriv’in bu kurulumunda LDAC üzerinden ses çalınamıyor."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "LDAC playback is unavailable in this installation of Acouplet."
+            "value": "LDAC playback is unavailable in this installation of Sonoriv."
           }
         }
       }
@@ -17059,13 +17059,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet bu aygıtın denetim protokolünü desteklemiyor."
+            "value": "Sonoriv bu aygıtın denetim protokolünü desteklemiyor."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet does not support this device’s control protocol."
+            "value": "Sonoriv does not support this device’s control protocol."
           }
         }
       }
@@ -19185,13 +19185,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet"
+            "value": "Sonoriv"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet"
+            "value": "Sonoriv"
           }
         }
       }
@@ -19202,13 +19202,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet, %@, %@"
+            "value": "Sonoriv, %@, %@"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet, %@, %@"
+            "value": "Sonoriv, %@, %@"
           }
         }
       }
@@ -19711,13 +19711,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect the headphone controls in Acouplet before starting LDAC."
+            "value": "Connect the headphone controls in Sonoriv before starting LDAC."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "LDAC’i başlatmadan önce Acouplet’te kulaklık denetimlerine bağlanın."
+            "value": "LDAC’i başlatmadan önce Sonoriv’te kulaklık denetimlerine bağlanın."
           }
         }
       }
@@ -20578,13 +20578,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet can’t detect whether these earbuds are in your ears."
+            "value": "Sonoriv can’t detect whether these earbuds are in your ears."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet, bu kulaklıkların kulağınızda olup olmadığını algılayamıyor."
+            "value": "Sonoriv, bu kulaklıkların kulağınızda olup olmadığını algılayamıyor."
           }
         }
       }
@@ -20646,13 +20646,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The headphone volume could not be read. Connect the headphone controls in Acouplet and select this Mac as their audio source, then try LDAC again."
+            "value": "The headphone volume could not be read. Connect the headphone controls in Sonoriv and select this Mac as their audio source, then try LDAC again."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kulaklık ses düzeyi okunamadı. Acouplet’te kulaklık denetimlerine bağlanın ve ses kaynağı olarak bu Mac’i seçip LDAC’i tekrar deneyin."
+            "value": "Kulaklık ses düzeyi okunamadı. Sonoriv’te kulaklık denetimlerine bağlanın ve ses kaynağı olarak bu Mac’i seçip LDAC’i tekrar deneyin."
           }
         }
       }
@@ -21190,13 +21190,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet will quit and open the removal installer. Restart your Mac after removing the driver."
+            "value": "Sonoriv will quit and open the removal installer. Restart your Mac after removing the driver."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet kapanacak ve sürücüyü kaldırmak için yükleyici açılacak. Sürücüyü kaldırdıktan sonra Mac’inizi yeniden başlatın."
+            "value": "Sonoriv kapanacak ve sürücüyü kaldırmak için yükleyici açılacak. Sürücüyü kaldırdıktan sonra Mac’inizi yeniden başlatın."
           }
         }
       }
@@ -21819,13 +21819,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet başlangıç ayarlarını güncelleyemedi. Yeniden deneyin."
+            "value": "Sonoriv başlangıç ayarlarını güncelleyemedi. Yeniden deneyin."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet couldn’t update its startup settings. Try again."
+            "value": "Sonoriv couldn’t update its startup settings. Try again."
           }
         }
       }
@@ -21836,13 +21836,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Başlangıç ayarları güncellenene kadar Acouplet yeniden açılabilir."
+            "value": "Başlangıç ayarları güncellenene kadar Sonoriv yeniden açılabilir."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acouplet may reopen until its startup settings are updated."
+            "value": "Sonoriv may reopen until its startup settings are updated."
           }
         }
       }
@@ -21887,13 +21887,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quit and reopen Acouplet to apply the language change."
+            "value": "Quit and reopen Sonoriv to apply the language change."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dil değişikliğini uygulamak için Acouplet’i kapatıp yeniden açın."
+            "value": "Dil değişikliğini uygulamak için Sonoriv’i kapatıp yeniden açın."
           }
         }
       }

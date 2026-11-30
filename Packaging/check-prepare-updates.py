@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory(prefix='acouplet-prepare-updates-check-') as di
         if fail_notary and 'stapler' in words:
             raise RuntimeError('Fixture missing notarization.')
         if 'attach' in words:
-            app = Path(words[words.index('-mountpoint') + 1]) / 'Acouplet.app'
+            app = Path(words[words.index('-mountpoint') + 1]) / 'Sonoriv.app'
             (app / 'Contents').mkdir(parents=True)
             (app.parent / 'Applications').symlink_to('/Applications')
             background = app.parent / '.background'

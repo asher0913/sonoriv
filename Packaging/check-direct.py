@@ -68,7 +68,7 @@ def command(args, **kwargs):
     elif '--display' in args:
         if '--entitlements' in args:
             entitlements = {}
-            if target.name == 'Acouplet.app':
+            if target.name == 'Sonoriv.app':
                 entitlements = {'com.apple.security.device.bluetooth': True, 'com.apple.security.network.client': True}
             if target.name == 'Acouplet Status.appex': entitlements['com.apple.security.app-sandbox'] = True
             if failure == ('debugger', target.name): entitlements['com.apple.security.get-task-allow'] = True
@@ -125,7 +125,7 @@ with tempfile.TemporaryDirectory(prefix='acouplet-direct-check-') as directory:
     root = Path(directory)
     dmg = root / 'release.dmg'
     dmg.touch()
-    sparkle_fixture(root / 'Acouplet.app')
+    sparkle_fixture(root / 'Sonoriv.app')
     with patch('subprocess.run', side_effect=command), patch('subprocess.check_output', return_value=b'@rpath/Sparkle.framework/Versions/B/Sparkle'):
         report = inspect_package(root, True, dmg)
         assert not report['blockers'] and not report['stapled_tickets_verified']
@@ -133,16 +133,16 @@ with tempfile.TemporaryDirectory(prefix='acouplet-direct-check-') as directory:
         calls.clear()
         report = inspect_package(root, False, dmg)
         assert not report['blockers'] and report['stapled_tickets_verified']
-        assert [args[-1] for args in calls if args[1:3] == ['stapler', 'validate']] == [str(root / 'Acouplet.app/Contents/Resources/Acouplet LDAC Output.pkg'), str(root / 'Acouplet.app/Contents/Resources/Acouplet LDAC Removal.pkg'), str(dmg)]
-        for name in ('Acouplet.app', 'Acouplet Battery Publisher', 'SonyNativeHUD.dylib', 'SonyNativeHUDCheck', 'Installer.xpc', 'Autoupdate', 'Updater.app', 'Sparkle.framework', 'LDACSignaling', 'LDACMediaTransport', 'SonyAudioConnection', 'LDACLogObserver', 'Acouplet Audio.app', 'AcoupletLDACOutput.driver', 'Acouplet Status.appex', 'release.dmg'):
+        assert [args[-1] for args in calls if args[1:3] == ['stapler', 'validate']] == [str(root / 'Sonoriv.app/Contents/Resources/Acouplet LDAC Output.pkg'), str(root / 'Sonoriv.app/Contents/Resources/Acouplet LDAC Removal.pkg'), str(dmg)]
+        for name in ('Sonoriv.app', 'Acouplet Battery Publisher', 'SonyNativeHUD.dylib', 'SonyNativeHUDCheck', 'Installer.xpc', 'Autoupdate', 'Updater.app', 'Sparkle.framework', 'LDACSignaling', 'LDACMediaTransport', 'SonyAudioConnection', 'LDACLogObserver', 'Acouplet Audio.app', 'AcoupletLDACOutput.driver', 'Acouplet Status.appex', 'release.dmg'):
             for check in ('signature', 'developer-id', 'timestamp', 'team'):
                 failure = (check, name)
                 assert inspect_package(root, True, dmg)['blockers'], failure
-        for name in ('Acouplet.app', 'Acouplet Battery Publisher', 'SonyNativeHUD.dylib', 'SonyNativeHUDCheck', 'Installer.xpc', 'Autoupdate', 'Updater.app', 'Sparkle.framework', 'LDACSignaling', 'LDACMediaTransport', 'SonyAudioConnection', 'LDACLogObserver', 'Acouplet Audio.app', 'AcoupletLDACOutput.driver', 'Acouplet Status.appex'):
+        for name in ('Sonoriv.app', 'Acouplet Battery Publisher', 'SonyNativeHUD.dylib', 'SonyNativeHUDCheck', 'Installer.xpc', 'Autoupdate', 'Updater.app', 'Sparkle.framework', 'LDACSignaling', 'LDACMediaTransport', 'SonyAudioConnection', 'LDACLogObserver', 'Acouplet Audio.app', 'AcoupletLDACOutput.driver', 'Acouplet Status.appex'):
             for check in ('runtime', 'debugger'):
                 failure = (check, name)
                 assert inspect_package(root, True, dmg)['blockers'], failure
-        for name in ('Acouplet.app', 'Acouplet Battery Publisher'):
+        for name in ('Sonoriv.app', 'Acouplet Battery Publisher'):
             failure = ('sandbox', name)
             assert inspect_package(root, True, dmg)['blockers'], failure
         for check in ('inherit', 'extra-entitlement'):
@@ -157,7 +157,7 @@ with tempfile.TemporaryDirectory(prefix='acouplet-direct-check-') as directory:
         failure = ('staple', dmg.name)
         assert inspect_package(root, False, dmg)['blockers']
         failure = None
-        info_path = root / 'Acouplet.app/Contents/Info.plist'
+        info_path = root / 'Sonoriv.app/Contents/Info.plist'
         original_info = plistlib.loads(info_path.read_bytes())
         for key, value in [('NSSupportsLiveActivities', False), ('DTSDKName', 'macosx27.2'), ('SURequireSignedFeed', False), ('SUVerifyUpdateBeforeExtraction', False), ('SUEnableInstallerLauncherService', True),
                            ('SUSignedFeedFailureExpirationInterval', 1728000), ('SUPublicEDKey', ''),
@@ -195,15 +195,15 @@ elif name == 'swift':
 elif name == 'create-dmg.sh':
     assert len(args) == 2
     stage = Path(args[0])
-    assert sorted(path.name for path in stage.iterdir()) == ['Acouplet.app', 'Applications']
+    assert sorted(path.name for path in stage.iterdir()) == ['Applications', 'Sonoriv.app']
     assert (stage / 'Applications').is_symlink()
     assert os.readlink(stage / 'Applications') == '/Applications'
-    assert (stage / 'Acouplet.app/Contents/Resources/DMGBackground.tiff').read_text() == (stage / 'Acouplet.app/Contents/_CodeSignature/CodeResources').read_text()
+    assert (stage / 'Sonoriv.app/Contents/Resources/DMGBackground.tiff').read_text() == (stage / 'Sonoriv.app/Contents/_CodeSignature/CodeResources').read_text()
     if mode == 'image-failure': sys.exit(1)
     Path(args[1]).write_text('signed image')
 elif name == 'codesign':
     if Path(args[-1]).name == 'Acouplet Status.appex': assert '--preserve-metadata=entitlements' in args and Path(args[-1]).is_dir()
-    if Path(args[-1]).name == 'Acouplet.app':
+    if Path(args[-1]).name == 'Sonoriv.app':
         background = Path(args[-1]) / 'Contents/Resources/DMGBackground.tiff'
         assert background.read_text() == 'Fixture background: ' + os.environ['ACOUPLET_DMG_APPEARANCE']
         signature = Path(args[-1]) / 'Contents/_CodeSignature/CodeResources'
@@ -265,7 +265,7 @@ def check_release(mode='success', notarize=False, signing=None, succeeds=True, a
         script = scripts / 'direct.sh'
         script.write_text(source)
         prepared = root / '.build/package/Acouplet'
-        app = prepared / 'Acouplet.app'
+        app = prepared / 'Sonoriv.app'
         for relative in ('Contents/MacOS/Acouplet', 'Contents/Helpers/Acouplet Battery Publisher', 'Contents/Frameworks/SonyNativeHUD.dylib', 'Contents/Helpers/SonyNativeHUDCheck', 'Contents/Resources/Assets.car', 'Contents/Helpers/LDACSignaling', 'Contents/Helpers/LDACMediaTransport', 'Contents/Helpers/SonyAudioConnection', 'Contents/Helpers/LDACLogObserver', 'Contents/Helpers/Acouplet Audio.app/Contents/MacOS/AcoupletAudio', 'Contents/Helpers/AcoupletLDACOutput.driver/Contents/MacOS/AcoupletVirtualOutput', 'Contents/Helpers/AcoupletLDACOutput.driver/Contents/Info.plist'):
             target = app / relative
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -283,7 +283,7 @@ def check_release(mode='success', notarize=False, signing=None, succeeds=True, a
         local_previous = root / '.build/local-update/Acouplet/Local Build Receipt.txt'
         local_previous.parent.mkdir(parents=True)
         local_previous.write_text('previous development receipt')
-        for name in ('Acouplet.app.dSYM', 'Acouplet Battery Publisher.dSYM', 'Acouplet Status.appex.dSYM'):
+        for name in ('Sonoriv.app.dSYM', 'Acouplet Battery Publisher.dSYM', 'Acouplet Status.appex.dSYM'):
             (root / '.build/Build/Products/Release' / name).mkdir(parents=True)
         for name in ('Sparkle.framework.dSYM', 'Autoupdate.dSYM', 'Updater.app.dSYM', 'Installer.xpc.dSYM'):
             (root / '.build/Sparkle-2.10.0/Symbols' / name).mkdir(parents=True)
@@ -307,12 +307,12 @@ def check_release(mode='success', notarize=False, signing=None, succeeds=True, a
             signed = [Path(args[-1]).name for args in commands if args[0] == 'codesign']
             installer_index = next(index for index, args in enumerate(commands) if args[0] == 'build-ldac-output-installer.sh')
             background_index = next(index for index, args in enumerate(commands) if args[0] == 'swift')
-            outer_index = next(index for index, args in enumerate(commands) if args[0] == 'codesign' and Path(args[-1]).name == 'Acouplet.app')
+            outer_index = next(index for index, args in enumerate(commands) if args[0] == 'codesign' and Path(args[-1]).name == 'Sonoriv.app')
             assert installer_index < outer_index and background_index < outer_index
             if notarize:
                 notary_index = next(index for index, args in enumerate(commands) if args[0] == 'python3' and Path(args[1]).name == 'notarize-ldac-installer.py')
                 assert installer_index < notary_index < outer_index
-            assert signed == ['SonyNativeHUD.dylib', 'SonyNativeHUDCheck', 'Acouplet Battery Publisher', 'Acouplet Status.appex', 'Installer.xpc', 'Autoupdate', 'Updater.app', 'Sparkle.framework', 'LDACSignaling', 'LDACMediaTransport', 'SonyAudioConnection', 'LDACLogObserver', 'Acouplet Audio.app', 'AcoupletLDACOutput.driver', 'Acouplet.app', 'Acouplet-0.22.dmg'], signed
+            assert signed == ['SonyNativeHUD.dylib', 'SonyNativeHUDCheck', 'Acouplet Battery Publisher', 'Acouplet Status.appex', 'Installer.xpc', 'Autoupdate', 'Updater.app', 'Sparkle.framework', 'LDACSignaling', 'LDACMediaTransport', 'SonyAudioConnection', 'LDACLogObserver', 'Acouplet Audio.app', 'AcoupletLDACOutput.driver', 'Sonoriv.app', 'Acouplet-0.22.dmg'], signed
             assert previous.read_text() == ('signed image' if notarize else 'previous release')
             assert any(args[:3] == ['xcrun', 'notarytool', 'submit'] for args in commands) == notarize
             assert (prepared / 'Build Receipt.txt').read_text() == 'original receipt'
@@ -324,7 +324,7 @@ def check_release(mode='success', notarize=False, signing=None, succeeds=True, a
             if signing is not None: assert not commands, commands
             if mode == 'background-failure':
                 assert commands[-1][0] == 'swift'
-                assert not any(args[0] == 'codesign' and Path(args[-1]).name == 'Acouplet.app' for args in commands)
+                assert not any(args[0] == 'codesign' and Path(args[-1]).name == 'Sonoriv.app' for args in commands)
             if mode.startswith('source-'):
                 assert Path(commands[-1][1]).name == 'release-source.py'
                 if mode == 'source-dirty': assert not any(args[0] == 'package.sh' for args in commands)

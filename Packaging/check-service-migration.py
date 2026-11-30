@@ -56,12 +56,12 @@ with tempfile.TemporaryDirectory(prefix='acouplet-service-migration-check-') as 
     binary = root / 'migration'
     fixture_implementation = implementation.replace('static let label = "dev.baglayan.Acouplet.agent"', f'static let label = "{label}"')
     fixture_implementation = fixture_implementation.replace('static let migrationLabel = "dev.baglayan.Acouplet.agent.migration"', f'static let migrationLabel = "{helper_label}"')
-    fixture_implementation = fixture_implementation.replace('static let executablePath = "/Applications/Acouplet.app/Contents/MacOS/Acouplet"', f'static let executablePath = "{binary}"')
+    fixture_implementation = fixture_implementation.replace('static let executablePath = "/Applications/Sonoriv.app/Contents/MacOS/Acouplet"', f'static let executablePath = "{binary}"')
     fixture_implementation = fixture_implementation.replace('Bundle.main.bundleIdentifier', '"dev.baglayan.Acouplet"')
     fixture_implementation = fixture_implementation.replace('Bundle.main.executableURL?.path', 'Optional(executablePath)')
     fixture_implementation = fixture_implementation.replace('NSHomeDirectory()', f'"{root}"')
     fixture_implementation = fixture_implementation.replace('FileManager.default.temporaryDirectory', f'URL(fileURLWithPath: "{root}")')
-    fixture_implementation = fixture_implementation.replace('"/Applications/Acouplet.app"', f'"{root / "nonexistent-recovery.app"}"')
+    fixture_implementation = fixture_implementation.replace('"/Applications/Sonoriv.app"', f'"{root / "nonexistent-recovery.app"}"')
     fixture_implementation = fixture_implementation.replace('        let process = Process()\n', f'''        if executable == "/bin/launchctl", arguments == ["bootstrap", domain, plistURL.path],
            FileManager.default.fileExists(atPath: "{root / 'fail-bootstrap'}") {{
             try FileManager.default.removeItem(atPath: "{root / 'fail-bootstrap'}")

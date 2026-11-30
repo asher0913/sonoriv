@@ -80,8 +80,8 @@ if CommandLine.arguments.count == 1 {
     rejects(lambda: release.verify_updates(root, updates, base64.b64encode(bytes(32)).decode(), repository='fixture/repo'))
     rejects(lambda: release.verify_updates(root, updates, public_key, 41, '1.2.3', repository='fixture/repo'))
     rejects(lambda: release.verify_updates(root, updates, public_key, 42, '1.2.4', repository='fixture/repo'))
-    for url in ['https://other.example/updates/a.dmg', 'https://baglayan.dev/updates/%2e%2e/a.dmg',
-                'https://baglayan.dev/updates/a.dmg?token=x', 'http://baglayan.dev/updates/a.dmg']:
+    for url in ['https://other.example/updates/a.dmg', 'https://asher0913.github.io/sonoriv/updates/%2e%2e/a.dmg',
+                'https://asher0913.github.io/sonoriv/updates/a.dmg?token=x', 'http://asher0913.github.io/sonoriv/updates/a.dmg']:
         rejects(lambda: release.update_path(updates, url))
     for url in ['https://github.com/other/repo/releases/download/v1.2.3/' + archive.name,
                 'https://github.com/fixture/repo/releases/download/v1.2.4/' + archive.name,
@@ -194,7 +194,7 @@ if CommandLine.arguments.count == 1 {
     print('official Sparkle 2.10.0 generator and checksum signing output verified against fixture public key: passed')
 
     fixture_repo = root / 'feed-repo'
-    app = fixture_repo / '.build/package/Acouplet/Acouplet.app'
+    app = fixture_repo / '.build/package/Acouplet/Sonoriv.app'
     (app / 'Contents').mkdir(parents=True)
     (fixture_repo / 'Packaging').mkdir()
     shutil.copy2(packaging / 'VerifySparkleSignature.swift', fixture_repo / 'Packaging/VerifySparkleSignature.swift')

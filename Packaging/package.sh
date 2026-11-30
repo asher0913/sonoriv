@@ -18,7 +18,7 @@ if [[ -n "${ACOUPLET_SONY_ARTWORK_DIR:-}" ]] && ! (( ${+ACOUPLET_NO_SONY_ARTWORK
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode-beta.app/Contents/Developer}"
 package_name="Acouplet"
 package_dir="$repo_root/.build/package/$package_name"
-build_app="$repo_root/.build/Build/Products/Release/Acouplet.app"
+build_app="$repo_root/.build/Build/Products/Release/Sonoriv.app"
 archive_path="$repo_root/dist/$package_name.zip"
 if [[ "$local_update" == true ]]; then
     package_dir="$repo_root/.build/local-update/$package_name"
@@ -56,7 +56,7 @@ else
             exit 1
         fi
     fi
-    installed_info="/Applications/Acouplet.app/Contents/Info.plist"
+    installed_info="/Applications/Sonoriv.app/Contents/Info.plist"
     if [[ -f "$installed_info" ]] && [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$installed_info")" == dev.baglayan.Acouplet ]]; then
         installed_build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$installed_info")"
         if [[ ! "$installed_build" =~ '^[1-9][0-9]*$' ]]; then
@@ -201,7 +201,7 @@ done
 /usr/bin/python3 "$repo_root/Packaging/release-source.py" verify "$repo_root" "$source_record" > /dev/null
 rm -rf "$package_dir"
 mkdir -p "$package_dir"
-/usr/bin/ditto "$build_app" "$package_dir/Acouplet.app"
+/usr/bin/ditto "$build_app" "$package_dir/Sonoriv.app"
 cp "$repo_root/Packaging/Install.command" "$package_dir/Install.command"
 cp "$repo_root/Packaging/Uninstall Service.command" "$package_dir/Uninstall Service.command"
 cp "$repo_root/Packaging/Uninstall LDAC Output.command" "$package_dir/Uninstall LDAC Output.command"
@@ -209,7 +209,7 @@ cp "$repo_root/Packaging/README.txt" "$package_dir/README.txt"
 cp "$repo_root/LICENSE" "$package_dir/LICENSE"
 cp "$repo_root/THIRD-PARTY-NOTICES.md" "$package_dir/THIRD-PARTY-NOTICES.md"
 chmod +x "$package_dir/Install.command" "$package_dir/Uninstall Service.command" "$package_dir/Uninstall LDAC Output.command"
-/usr/bin/codesign --verify --deep --strict "$package_dir/Acouplet.app"
+/usr/bin/codesign --verify --deep --strict "$package_dir/Sonoriv.app"
 source_provenance="$(/usr/bin/python3 "$repo_root/Packaging/release-source.py" verify "$repo_root" "$source_record")"
 receipt="$package_dir/Build Receipt.txt"
 if [[ "$local_update" == true ]]; then receipt="$package_dir/Local Build Receipt.txt"; fi
@@ -231,10 +231,10 @@ if [[ "$local_update" == true ]]; then receipt="$package_dir/Local Build Receipt
     if [[ "$local_update" == true ]]; then
         print -r -- "Release app: $build_app"
     else
-        print "Release app: Acouplet.app"
+        print "Release app: Sonoriv.app"
     fi
     for relative in "Contents/MacOS/Acouplet" "Contents/Helpers/Acouplet Battery Publisher" "Contents/Frameworks/SonyNativeHUD.dylib" "Contents/Helpers/SonyNativeHUDCheck" "Contents/Resources/Assets.car" "Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle" "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate" "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater" "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer" "Contents/Helpers/LDACSignaling" "Contents/Helpers/LDACMediaTransport" "Contents/Helpers/SonyAudioConnection" "Contents/Helpers/LDACLogObserver" "Contents/Helpers/Acouplet Audio.app/Contents/MacOS/AcoupletAudio" "Contents/Helpers/AcoupletLDACOutput.driver/Contents/MacOS/AcoupletVirtualOutput" "Contents/Helpers/AcoupletLDACOutput.driver/Contents/Info.plist" "Contents/Resources/Acouplet LDAC Output.pkg" "Contents/Resources/Acouplet LDAC Removal.pkg" "Contents/_CodeSignature/CodeResources" "${status_files[@]}"; do
-        /usr/bin/cmp "$build_app/$relative" "$package_dir/Acouplet.app/$relative"
+        /usr/bin/cmp "$build_app/$relative" "$package_dir/Sonoriv.app/$relative"
         digest="$(/usr/bin/shasum -a 256 "$build_app/$relative" | /usr/bin/awk '{print $1}')"
         print -r -- $'SHA256\t'"$digest"$'\t'"$relative"
     done

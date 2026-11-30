@@ -9,8 +9,8 @@ mini_icons = runpy.run_path(str(packaging / 'prepare-no-sony-artwork.py'))['mini
 
 def check(name, alteration=None, rejects=False, archive=False):
     with tempfile.TemporaryDirectory(prefix='acouplet-store-check-') as directory:
-        artifact = Path(directory) / ('Test.xcarchive' if archive else 'Acouplet.app')
-        app = artifact / 'Products/Applications/Acouplet.app' if archive else artifact
+        artifact = Path(directory) / ('Test.xcarchive' if archive else 'Sonoriv.app')
+        app = artifact / 'Products/Applications/Sonoriv.app' if archive else artifact
         executable = app / 'Contents/MacOS/Acouplet'
         executable.parent.mkdir(parents=True)
         executable.write_bytes(b'\xcf\xfa\xed\xfe\0')

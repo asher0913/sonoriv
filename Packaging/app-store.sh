@@ -38,7 +38,7 @@ archive_path="$build_dir/Acouplet.xcarchive"
     ACOUPLET_PUBLIC_APIS_ONLY=YES ACOUPLET_NO_SONY_ARTWORK=YES "${signing_settings[@]}" archive
 /usr/bin/python3 "$repo_root/Packaging/check-store-bundle.py" "$archive_path"
 if [[ "$unsigned" == false ]]; then
-    /usr/bin/codesign --verify --deep --strict "$archive_path/Products/Applications/Acouplet.app"
+    /usr/bin/codesign --verify --deep --strict "$archive_path/Products/Applications/Sonoriv.app"
 fi
 final_archive="$repo_root/dist/Acouplet App Store.xcarchive"
 rm -rf "$final_archive"

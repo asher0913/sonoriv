@@ -398,6 +398,53 @@ final class AppUITests: XCTestCase {
         XCTAssertEqual(window.frame.height, generalFrame.height, accuracy: 1)
     }
 
+    #if !ACOUPLET_PUBLIC_APIS_ONLY
+    @MainActor
+    func testLDACPlaybackSourceAndExclusiveSettings() {
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        app.launchArguments = ["-ui-testing", "--ui-test-host", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        app.typeKey(",", modifierFlags: .command)
+        let settings = app.windows["com_apple_SwiftUI_Settings_window"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        let enable = settings.checkBoxes["experimental.ldac"]
+        let scroll = settings.scrollViews.firstMatch
+        for _ in 0..<6 where !enable.isHittable { scroll.scroll(byDeltaX: 0, deltaY: -250) }
+        XCTAssertTrue(enable.isHittable)
+        enable.click()
+
+        let source = settings.popUpButtons["ldac.playbackSource"]
+        let rate = settings.popUpButtons["ldac.sampleRate"]
+        let exclusive = settings.checkBoxes["ldac.exclusivePlayback"]
+        for _ in 0..<4 where !source.isHittable || !rate.isHittable { scroll.scroll(byDeltaX: 0, deltaY: -180) }
+        XCTAssertTrue(rate.exists)
+        XCTAssertFalse(exclusive.exists)
+
+        func select(_ name: String) {
+            source.click()
+            let item = source.menuItems[name].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 3))
+            item.click()
+        }
+
+        select("Apple Music")
+        XCTAssertTrue(exclusive.waitForExistence(timeout: 3))
+        XCTAssertFalse(rate.exists)
+        exclusive.click()
+        XCTAssertEqual((exclusive.value as? NSNumber)?.intValue, 1)
+        select("Spotify")
+        XCTAssertTrue(settings.staticTexts["Spotify Sample Rate"].exists)
+        XCTAssertTrue(settings.staticTexts["44.1 kHz"].exists)
+        XCTAssertEqual((exclusive.value as? NSNumber)?.intValue, 1)
+        exclusive.click()
+        XCTAssertEqual((exclusive.value as? NSNumber)?.intValue, 0)
+        select("Manual Sample Rate")
+        XCTAssertTrue(rate.waitForExistence(timeout: 3))
+        XCTAssertFalse(exclusive.exists)
+    }
+    #endif
+
     @MainActor
     func testTurkishSettingsAndUpdatesUseNativeLocalization() {
         let app = XCUIApplication()
@@ -947,9 +994,9 @@ final class AppUITests: XCTestCase {
             footerCapture.lifetime = .keepAlways
             add(footerCapture)
             app.menuButtons["More"].click()
-            try XCTUnwrap(app.menuItems.matching(identifier: "About Acouplet").allElementsBoundByIndex.first(where: { $0.isHittable })).click()
+            try XCTUnwrap(app.menuItems.matching(identifier: "About Sonoriv").allElementsBoundByIndex.first(where: { $0.isHittable })).click()
             XCTAssertTrue(dashboard.waitForNonExistence(timeout: 3))
-            let about = app.windows["About Acouplet"]
+            let about = app.windows["About Sonoriv"]
             XCTAssertTrue(about.waitForExistence(timeout: 3))
             XCTAssertLessThan(about.frame.width, 500)
             XCTAssertLessThan(about.frame.height, 400)
@@ -973,7 +1020,7 @@ final class AppUITests: XCTestCase {
             XCTAssertFalse(noticeText.contains("planned public release"))
             notices.buttons[XCUIIdentifierCloseWindow].click()
             let capture = XCTAttachment(screenshot: about.screenshot())
-            capture.name = "About Acouplet with Updates — \(appearance)"
+            capture.name = "About Sonoriv with Updates — \(appearance)"
             capture.lifetime = .keepAlways
             add(capture)
             about.buttons[XCUIIdentifierCloseWindow].click()
@@ -3496,8 +3543,8 @@ final class AppUITests: XCTestCase {
             let warning = app.staticTexts["finder.wearingUnavailable"]
             XCTAssertTrue(warning.waitForExistence(timeout: 3))
             let expected = language == "tr"
-                ? "Acouplet, bu kulaklıkların kulağınızda olup olmadığını algılayamıyor."
-                : "Acouplet can’t detect whether these earbuds are in your ears."
+                ? "Sonoriv, bu kulaklıkların kulağınızda olup olmadığını algılayamıyor."
+                : "Sonoriv can’t detect whether these earbuds are in your ears."
             XCTAssertEqual(warning.value as? String, expected)
             XCTAssertTrue(settings.frame.contains(warning.frame))
             XCTAssertFalse(settings.buttons["finder.stop"].exists)

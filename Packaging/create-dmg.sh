@@ -1,13 +1,13 @@
 #!/bin/zsh
 set -euo pipefail
 
-if (( $# != 2 )) || [[ ! -d "$1/Acouplet.app" ]]; then
-    print -u2 "Usage: Packaging/create-dmg.sh STAGE_DIRECTORY OUTPUT.dmg (stage must contain Acouplet.app)"
+if (( $# != 2 )) || [[ ! -d "$1/Sonoriv.app" ]]; then
+    print -u2 "Usage: Packaging/create-dmg.sh STAGE_DIRECTORY OUTPUT.dmg (stage must contain Sonoriv.app)"
     exit 2
 fi
 stage="${1:A}"
 output="${2:A}"
-if [[ ! -f "$stage/Acouplet.app/Contents/Resources/DMGBackground.tiff" ]]; then
+if [[ ! -f "$stage/Sonoriv.app/Contents/Resources/DMGBackground.tiff" ]]; then
     print -u2 "The signed app must contain its disk image background. Build it with Packaging/direct.sh."
     exit 1
 fi
@@ -34,7 +34,7 @@ if [[ ! -e "$mount_point/Applications" ]]; then /bin/ln -s /Applications "$mount
 /usr/bin/osascript - "$mount_point" <<'APPLESCRIPT'
 on run arguments
     set volumeFolder to POSIX file (item 1 of arguments) as alias
-    set backgroundFile to POSIX file ((item 1 of arguments) & "/Acouplet.app/Contents/Resources/DMGBackground.tiff") as alias
+    set backgroundFile to POSIX file ((item 1 of arguments) & "/Sonoriv.app/Contents/Resources/DMGBackground.tiff") as alias
     tell application "Finder"
         set diskWindow to make new Finder window to volumeFolder
         set current view of diskWindow to icon view
@@ -51,7 +51,7 @@ on run arguments
         set label position of options to bottom
         set background color of options to {0, 0, 0}
         set background picture of options to backgroundFile
-        set position of item "Acouplet.app" of volumeFolder to {170, 145}
+        set position of item "Sonoriv.app" of volumeFolder to {170, 145}
         set position of item "Applications" of volumeFolder to {510, 145}
         delay 2
         close diskWindow
@@ -76,7 +76,7 @@ from pathlib import Path
 
 store = Path(sys.argv[1])
 data = bytearray(store.read_bytes())
-for name, position in [('Acouplet.app', (170, 145)), ('Applications', (510, 145))]:
+for name, position in [('Sonoriv.app', (170, 145)), ('Applications', (510, 145))]:
     marker = struct.pack('>I', len(name)) + name.encode('utf-16be') + b'Ilocblob' + struct.pack('>I', 16)
     if data.count(marker) != 1:
         raise ValueError('Finder did not save a unique icon position for ' + name)

@@ -101,7 +101,7 @@ def prepare(root):
 
 
 def make_app(root, legacy=False, state='owned'):
-    path = root / ('XM5 Control Native.app' if legacy else 'Acouplet.app')
+    path = root / ('XM5 Control Native.app' if legacy else 'Sonoriv.app')
     make_bundle(path, state=state)
     info = path / 'Contents/Info.plist'
     value = plistlib.loads(info.read_bytes())
@@ -119,7 +119,7 @@ def run_script(root, name, environment, volume='/', signing_team=team):
     source = source.replace(installed_path, str(root / 'HAL/AcoupletLDACOutput.driver'))
     source = source.replace(legacy_path, str(root / 'HAL/XM5LDACOutput.driver'))
     source = source.replace(support_path, str(root / 'support'))
-    source = source.replace('/Applications/Acouplet.app', str(root / 'Acouplet.app'))
+    source = source.replace('/Applications/Sonoriv.app', str(root / 'Sonoriv.app'))
     source = source.replace('/Applications/XM5 Control Native.app', str(root / 'XM5 Control Native.app'))
     for path in ('/usr/libexec/PlistBuddy', '/usr/bin/codesign', '/usr/bin/pgrep', '/usr/sbin/pkgutil', '/bin/rm',
                  '/usr/bin/install', '/usr/sbin/chown', '/usr/bin/stat'):
@@ -329,12 +329,12 @@ for legacy in (False, True):
                 assert not any(command[0] in ('rm', 'pkgutil') for command in recorded)
             assert (root / 'HAL/Unrelated.driver/keep').read_text() == 'preserve'
 
-for process in ('/Applications/Acouplet.app/Contents/MacOS/Acouplet --background-service',
+for process in ('/Applications/Sonoriv.app/Contents/MacOS/Acouplet --background-service',
                 '/Users/guest/Downloads/Renamed.app/Contents/MacOS/Acouplet',
                 '/Applications/XM5 Control Native.app/Contents/MacOS/XM5 Control',
                 '/Applications/XM5 Control.app/Contents/MacOS/XM5 Control',
-                '/Applications/Acouplet.app/Contents/Helpers/Acouplet Audio.app/Contents/MacOS/AcoupletAudio',
-                *('/Applications/Acouplet.app/Contents/Helpers/' + name for name in ('LDACSignaling', 'LDACMediaTransport', 'SonyAudioConnection', 'LDACLogObserver'))):
+                '/Applications/Sonoriv.app/Contents/Helpers/Acouplet Audio.app/Contents/MacOS/AcoupletAudio',
+                *('/Applications/Sonoriv.app/Contents/Helpers/' + name for name in ('LDACSignaling', 'LDACMediaTransport', 'SonyAudioConnection', 'LDACLogObserver'))):
     for respawn in (False, True):
         with tempfile.TemporaryDirectory(prefix='acouplet-output-removal-running-check-') as directory:
             root = Path(directory)

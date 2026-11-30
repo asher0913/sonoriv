@@ -1,4 +1,5 @@
 #if ACOUPLET_SPARKLE
+import AppKit
 import Combine
 import Foundation
 import Sparkle
@@ -11,10 +12,23 @@ final class AppUpdater: NSObject, ObservableObject, SPUUpdaterDelegate, @MainAct
     @Published private(set) var allowsAutomaticUpdates = false
     @Published private(set) var hasPendingUpdate = false
 
+    let hasSignedFeed = {
+        let info = Bundle.main.infoDictionary
+        guard let feed = info?["SUFeedURL"] as? String, let url = URL(string: feed),
+              url.scheme == "https", url.host() != nil,
+              let key = info?["SUPublicEDKey"] as? String, let bytes = Data(base64Encoded: key),
+              bytes.count == 32, bytes.contains(where: { $0 != 0 }) else { return false }
+        return true
+    }()
+
     private lazy var controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: self, userDriverDelegate: self)
 
     override init() {
         super.init()
+        guard hasSignedFeed else {
+            canCheckForUpdates = true
+            return
+        }
         controller.updater.publisher(for: \.canCheckForUpdates).assign(to: &$canCheckForUpdates)
         controller.updater.publisher(for: \.automaticallyChecksForUpdates).assign(to: &$automaticallyChecksForUpdates)
         controller.updater.publisher(for: \.automaticallyDownloadsUpdates).assign(to: &$automaticallyDownloadsUpdates)
@@ -22,11 +36,15 @@ final class AppUpdater: NSObject, ObservableObject, SPUUpdaterDelegate, @MainAct
     }
 
     func start() {
-        controller.startUpdater()
+        if hasSignedFeed { controller.startUpdater() }
     }
 
     func checkForUpdates() {
-        controller.checkForUpdates(nil)
+        if hasSignedFeed {
+            controller.checkForUpdates(nil)
+        } else {
+            NSWorkspace.shared.open(URL(string: "https://github.com/asher0913/sonoriv/releases")!)
+        }
     }
 
     func setAutomaticallyChecksForUpdates(_ enabled: Bool) {

@@ -1,12 +1,12 @@
-Acouplet - local development installer
+Sonoriv - local development installer
 
 Requires macOS 15.4 or later. This package is not notarized.
 
 Install or update
 
-1. Finish any active headphone operation and quit Acouplet.
+1. Finish any active headphone operation and quit Sonoriv.
 2. Keep the extracted package together and open Install.command without sudo.
-3. Open Acouplet from Applications.
+3. Open Sonoriv from Applications.
 
 The installer preserves settings and adds a login service that restarts the app
 if it crashes. A normal quit leaves it stopped until you open it or log in again.
@@ -22,9 +22,9 @@ under your device's name, for example WF-1000XM5 LDAC.
 
 Remove
 
-1. Stop LDAC and quit Acouplet.
+1. Stop LDAC and quit Sonoriv.
 2. If the audio driver is installed, run Uninstall LDAC Output.command and
-   authorize removal while Acouplet is still in Applications.
+   authorize removal while Sonoriv is still in Applications.
 3. Run Uninstall Service.command, then move the app to Trash.
 4. Restart the Mac if you removed the audio driver. Preferences are kept.
 

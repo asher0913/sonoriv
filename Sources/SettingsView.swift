@@ -261,6 +261,7 @@ struct SettingsView: View {
                     get: { updater.automaticallyChecksForUpdates },
                     set: { updater.setAutomaticallyChecksForUpdates($0) }
                 ))
+                .disabled(!updater.hasSignedFeed)
                 Toggle("Automatically download and install updates", isOn: Binding(
                     get: { updater.automaticallyDownloadsUpdates },
                     set: { updater.setAutomaticallyDownloadsUpdates($0) }

@@ -123,7 +123,7 @@ private struct AppAboutView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("about.copyright")
-            Link("GitHub Repository", destination: URL(string: "https://github.com/baglayan/acouplet")!)
+            Link("GitHub Repository", destination: URL(string: "https://github.com/asher0913/sonoriv")!)
                 .font(.caption)
                 .accessibilityIdentifier("about.repository")
             #if ACOUPLET_SPARKLE

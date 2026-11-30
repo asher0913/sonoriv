@@ -12,8 +12,8 @@ import xml.etree.ElementTree as ET
 
 REPO = Path(__file__).resolve().parent.parent
 SPARKLE = REPO / '.build/Sparkle-2.10.0/bin'
-PREFIX = 'https://baglayan.dev/updates/'
-HISTORY_URL = 'https://baglayan.dev/acouplet/history/'
+PREFIX = 'https://asher0913.github.io/sonoriv/updates/'
+HISTORY_URL = 'https://asher0913.github.io/sonoriv/history/'
 NS = '{http://www.andymatuschak.org/xml-namespaces/sparkle}'
 PUBLIC_METADATA = ['version', 'build', 'initializeFeed', 'sdkVersion', 'architecture', 'githubRepository']
 

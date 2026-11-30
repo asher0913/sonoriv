@@ -25,7 +25,7 @@ def output(arguments):
 
 with tempfile.TemporaryDirectory(prefix='acouplet-installer-notary-check-') as directory:
     root = Path(directory)
-    app = root / 'Acouplet.app'
+    app = root / 'Sonoriv.app'
     installer = app / 'Contents/Resources/Acouplet LDAC Output.pkg'
     installer.parent.mkdir(parents=True)
     installer.write_text('fixture signed installer')

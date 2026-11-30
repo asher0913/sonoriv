@@ -12,12 +12,14 @@ if [ ! -d "$sparkle_source/Sparkle.framework" ]; then
     printf '%s\n' 'Run Packaging/fetch-sparkle.sh before building the direct edition.' >&2
     exit 1
 fi
-if [ "$CONFIGURATION" != Debug ]; then
-    /usr/bin/python3 - "$ACOUPLET_SPARKLE_PUBLIC_KEY" <<'PY'
+if [ "$CONFIGURATION" != Debug ] && [ -n "${ACOUPLET_SPARKLE_FEED_URL:-}${ACOUPLET_SPARKLE_PUBLIC_KEY:-}" ]; then
+    /usr/bin/python3 - "${ACOUPLET_SPARKLE_FEED_URL:-}" "${ACOUPLET_SPARKLE_PUBLIC_KEY:-}" <<'PY'
 import base64, sys
-key = base64.b64decode(sys.argv[1], validate=True)
-if len(key) != 32 or not any(key):
-    sys.exit('Configure the real Sparkle Ed25519 public key before building Release.')
+from urllib.parse import urlsplit
+url = urlsplit(sys.argv[1])
+key = base64.b64decode(sys.argv[2], validate=True)
+if url.scheme != 'https' or not url.hostname or len(key) != 32 or not any(key):
+    sys.exit('Configure an HTTPS Sparkle feed and its Ed25519 public key before building Release.')
 PY
 fi
 mkdir -p "$(dirname -- "$sparkle_output")"

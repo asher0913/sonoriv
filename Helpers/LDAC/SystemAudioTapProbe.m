@@ -1334,7 +1334,8 @@ int main(int argc, const char *argv[]) {
                         }
                     }
                     DescribeCaptureSource(description, captureSource, CaptureProcesses(captureSource, ownProcess), identifier);
-                    if (!SetCaptureDescription(tap, description, "SET_CAPTURE_PROCESSES")) break;
+                    if (!SetCaptureDescription(tap, description,
+                        captureSource == CaptureAll ? "SET_SELF_EXCLUSION" : "SET_CAPTURE_PROCESSES")) break;
                     if (awaitStart) {
                         BOOL prepared = !interrupted && !atomic_load(&capture.failed) && MonotonicTime() < startupDeadline;
                         BOOL authorized = NO;

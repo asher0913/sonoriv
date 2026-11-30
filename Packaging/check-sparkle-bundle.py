@@ -1,5 +1,6 @@
 from pathlib import Path
 import base64, plistlib, subprocess, sys
+from urllib.parse import urlsplit
 
 
 def code_targets(app):
@@ -10,20 +11,25 @@ def code_targets(app):
 
 def check_bundle(app):
     info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
-    expected = {'SUFeedURL': 'https://baglayan.dev/updates/appcast.xml',
-                'SUVerifyUpdateBeforeExtraction': True, 'SURequireSignedFeed': True,
+    expected = {'SUVerifyUpdateBeforeExtraction': True, 'SURequireSignedFeed': True,
                 'SUSignedFeedFailureExpirationInterval': 0, 'SUEnableInstallerLauncherService': False,
                 'SUEnableDownloaderService': False, 'SUEnableSystemProfiling': False,
                 'SUEnableAutomaticChecks': True, 'SUAutomaticallyUpdate': False}
     for key, value in expected.items():
         if info.get(key) != value or type(info.get(key)) is not type(value):
             raise ValueError('Incorrect Sparkle policy: ' + key)
-    try:
-        public_key = base64.b64decode(info['SUPublicEDKey'], validate=True)
-    except (KeyError, TypeError, ValueError):
-        raise ValueError('Missing or invalid Sparkle Ed25519 public key')
-    if len(public_key) != 32 or not any(public_key):
-        raise ValueError('Missing or invalid Sparkle Ed25519 public key')
+    feed = info.get('SUFeedURL', '')
+    key = info.get('SUPublicEDKey', '')
+    if feed or key:
+        url = urlsplit(feed)
+        if url.scheme != 'https' or not url.hostname:
+            raise ValueError('Sparkle requires an HTTPS feed URL')
+        try:
+            public_key = base64.b64decode(key, validate=True)
+        except (TypeError, ValueError):
+            raise ValueError('Missing or invalid Sparkle Ed25519 public key')
+        if len(public_key) != 32 or not any(public_key):
+            raise ValueError('Missing or invalid Sparkle Ed25519 public key')
     framework = code_targets(app)[-1]
     framework_info = plistlib.loads((framework / 'Resources/Info.plist').read_bytes())
     if framework_info['CFBundleShortVersionString'] != '2.10.0':

@@ -37,8 +37,8 @@ elif name == 'codesign':
             expected_id = re.search(r'identifier "([^"]+)"', argument)
             if expected_id and expected_id[1] != plistlib.loads((target / 'Contents/Info.plist').read_bytes())['CFBundleIdentifier']: sys.exit(21)
     if mode == 'legacy-bad-signature' and 'XM5 Control Native.app' in args[-1]: sys.exit(21)
-    if mode == 'installed-bad-signature' and '/Applications/Acouplet.app' in args[-1]: sys.exit(21)
-    if mode == 'installed-validation-failure' and '/Applications/Acouplet.app' in args[-1] and (Path(args[-1]) / 'version').read_text() == 'new': sys.exit(21)
+    if mode == 'installed-bad-signature' and '/Applications/Sonoriv.app' in args[-1]: sys.exit(21)
+    if mode == 'installed-validation-failure' and '/Applications/Sonoriv.app' in args[-1] and (Path(args[-1]) / 'version').read_text() == 'new': sys.exit(21)
     if mode == 'pane-bad-signature' and args[-1].endswith('.prefPane'): sys.exit(21)
     if mode == 'pane-stage-failure' and '.prefPane.installing-' in args[-1]: sys.exit(21)
     if mode == 'staging-failure' and '.installing-' in args[-1]: sys.exit(21)
@@ -93,7 +93,7 @@ elif name == 'mv':
     if mode == 'pane-commit-failure' and '.prefPane.installing-' in args[-2] and args[-1].endswith('Sony-001122334466.prefPane'): sys.exit(23)
     restoring_app = '.previous-' in args[-2] and args[-2].endswith('.app')
     restoring_plist = '.plist.previous-' in args[-2]
-    moving_new = '.installing-' in args[-1] and 'Acouplet.app' in args[-2]
+    moving_new = '.installing-' in args[-1] and 'Sonoriv.app' in args[-2]
     if (mode == 'restore-app-failure' and restoring_app or
         mode == 'restore-plist-failure' and restoring_plist or
         mode == 'move-new-failure' and moving_new): sys.exit(23)
@@ -150,8 +150,8 @@ def fixture(root, mode):
         stub.write_text(stub_source)
         stub.chmod(0o755)
     for parent, name, identifier, version in (
-        (package, 'Acouplet.app', 'dev.baglayan.Acouplet', 'new'),
-        (applications, 'Acouplet.app', 'dev.baglayan.Acouplet', 'old'),
+        (package, 'Sonoriv.app', 'dev.baglayan.Acouplet', 'new'),
+        (applications, 'Sonoriv.app', 'dev.baglayan.Acouplet', 'old'),
         (applications, 'XM5 Control Native.app', 'local.xm5control.native', 'legacy'),
         (applications, 'XM5 Control.app', 'local.xm5control', 'older'),
     ):
@@ -167,12 +167,12 @@ def fixture(root, mode):
             controls.mkdir(parents=True)
             (controls / 'Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': 'dev.baglayan.Acouplet.controls'}))
     if mode == 'embedded-controls':
-        (package / 'Acouplet.app/Contents/PlugIns/Acouplet Controls.appex').mkdir(parents=True)
+        (package / 'Sonoriv.app/Contents/PlugIns/Acouplet Controls.appex').mkdir(parents=True)
     if mode == 'foreign-controls':
-        (applications / 'Acouplet.app/Contents/PlugIns/Acouplet Controls.appex/Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': 'unrelated'}))
+        (applications / 'Sonoriv.app/Contents/PlugIns/Acouplet Controls.appex/Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': 'unrelated'}))
     state = {}
     configs = {}
-    for label, app_name, version in ((native_label, 'Acouplet.app', 'old'), (legacy_label, 'XM5 Control Native.app', 'legacy'), (older_label, 'XM5 Control.app', 'older')):
+    for label, app_name, version in ((native_label, 'Sonoriv.app', 'old'), (legacy_label, 'XM5 Control Native.app', 'legacy'), (older_label, 'XM5 Control.app', 'older')):
         program = str(applications / app_name / ('Contents/MacOS/Acouplet' if label == native_label else 'Contents/MacOS/XM5 Control'))
         configs[label] = plistlib.dumps({'Label': label, 'ProgramArguments': [program, '--background-service'], 'KeepAlive': True, 'OldConfiguration': 'preserve'})
         if mode in ('matching-plist', 'matching-plist-failure') and label == native_label:
@@ -186,7 +186,7 @@ def fixture(root, mode):
         if mode in ('matching-plist', 'matching-plist-failure') and label == native_label:
             os.utime(agents / (label + '.plist'), ns=(1650000000123456789, 1650000000123456789))
         state[label] = {'loaded': True, 'program': program, 'version': version}
-    for relative in ('Applications/Unrelated.app/keep', 'Development/Acouplet.app/keep',
+    for relative in ('Applications/Unrelated.app/keep', 'Development/Sonoriv.app/keep',
                      'Preferences/dev.baglayan.Acouplet.plist', 'Applications/.Acouplet.previous-interrupted.app/keep',
                      'LaunchAgents/dev.baglayan.Acouplet.agent.plist.previous-interrupted', 'LaunchAgents/unrelated.plist'):
         path = root / relative
@@ -194,14 +194,14 @@ def fixture(root, mode):
         path.write_text('preserve')
     if mode in ('inactive-update', 'fresh-install', 'login-item-rollback'): state[native_label]['loaded'] = False
     if mode == 'fresh-install':
-        shutil.rmtree(applications / 'Acouplet.app')
+        shutil.rmtree(applications / 'Sonoriv.app')
         (agents / (native_label + '.plist')).unlink()
     if mode == 'login-item-rollback': (agents / (native_label + '.plist')).unlink()
     if mode == 'orphan-service': (agents / (native_label + '.plist')).unlink()
     if mode in ('legacy-wrong-team', 'installed-wrong-team'):
-        (applications / ('XM5 Control Native.app' if mode == 'legacy-wrong-team' else 'Acouplet.app') / 'team').write_text('OTHER12345')
+        (applications / ('XM5 Control Native.app' if mode == 'legacy-wrong-team' else 'Sonoriv.app') / 'team').write_text('OTHER12345')
     if mode == 'unexpected-bundle':
-        (applications / 'Acouplet.app/Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': 'unrelated'}))
+        (applications / 'Sonoriv.app/Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': 'unrelated'}))
     if mode in ('unrelated-legacy', 'repurposed-legacy'):
         (applications / 'XM5 Control Native.app/Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': 'unrelated'}))
     if mode == 'unrelated-legacy':
@@ -255,7 +255,7 @@ for scenario in scenarios:
         root = Path(directory)
         configs, original_state = fixture(root, scenario)
         applications, agents = root / 'Applications', root / 'LaunchAgents'
-        native = applications / 'Acouplet.app'
+        native = applications / 'Sonoriv.app'
         legacy = applications / 'XM5 Control Native.app'
         plist = agents / (native_label + '.plist')
         before_plist = plist.read_bytes() if plist.exists() else None
@@ -394,7 +394,7 @@ for scenario in ('success', 'orphan-service', 'unexpected-agent', 'unexpected-lo
         if scenario == 'inactive-update':
             assert ['osascript', '-', 'dev.baglayan.Acouplet'] in commands, commands
             assert json.loads((root / 'processes.json').read_text())['native'] == []
-        assert (root / 'Applications/Acouplet.app/version').read_text() == 'old'
+        assert (root / 'Applications/Sonoriv.app/version').read_text() == 'old'
         assert (root / 'Applications/XM5 Control Native.app/version').read_text() == 'legacy'
         assert (root / 'Preferences/dev.baglayan.Acouplet.plist').read_text() == 'preserve'
         print('uninstall-' + scenario + ': passed')
@@ -404,7 +404,7 @@ for scenario in ('running', 'local-stopped', 'local-old-sdk', 'local-status-chan
         root = Path(directory)
         mode = 'success' if scenario == 'running' else 'inactive-update'
         _, initial_state = fixture(root, mode)
-        source = root / 'package/Acouplet.app'
+        source = root / 'package/Sonoriv.app'
         binaries = ('Contents/MacOS/Acouplet', 'Contents/Helpers/Acouplet Battery Publisher', 'Contents/Frameworks/SonyNativeHUD.dylib', 'Contents/Helpers/SonyNativeHUDCheck', 'Contents/Resources/Assets.car', 'Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle', 'Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate', 'Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater', 'Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer', 'Contents/Helpers/LDACSignaling', 'Contents/Helpers/LDACMediaTransport', 'Contents/Helpers/SonyAudioConnection', 'Contents/Helpers/LDACLogObserver', 'Contents/Helpers/Acouplet Audio.app/Contents/MacOS/AcoupletAudio', 'Contents/Helpers/AcoupletLDACOutput.driver/Contents/MacOS/AcoupletVirtualOutput', 'Contents/Helpers/AcoupletLDACOutput.driver/Contents/Info.plist', 'Contents/Resources/Acouplet LDAC Output.pkg', 'Contents/Resources/Acouplet LDAC Removal.pkg', 'Contents/_CodeSignature/CodeResources')
         status_binary = 'Contents/PlugIns/Acouplet Status.appex/Contents/MacOS/Acouplet Status'
         if scenario != 'local-old-sdk':
@@ -438,7 +438,7 @@ for scenario in ('running', 'local-stopped', 'local-old-sdk', 'local-status-chan
         commands = [json.loads(line) for line in (root / 'commands.jsonl').read_text().splitlines()]
         assert not any(command[0] == 'osascript' for command in commands), commands
         receipts = list(root.glob('Local Install-*.txt'))
-        installed = root / 'Applications/Acouplet.app'
+        installed = root / 'Applications/Sonoriv.app'
         if scenario in ('local-stopped', 'local-old-sdk'):
             assert result.returncode == 0, result.stdout + result.stderr
             assert len(receipts) == 1
@@ -488,7 +488,7 @@ for scenario in ('pane-success', 'pane-legacy-target', 'pane-foreign-target', 'p
         result = run(root, scenario)
         succeeded = scenario in ('pane-success', 'pane-legacy-target', 'pane-foreign-prototype')
         assert (result.returncode == 0) == succeeded, (scenario, result.stdout, result.stderr)
-        app = root / 'Applications/Acouplet.app'
+        app = root / 'Applications/Sonoriv.app'
         if succeeded:
             assert (app / 'version').read_text() == 'new'
             assert (first / 'version').read_text() == (second / 'version').read_text() == 'new'
@@ -520,5 +520,5 @@ for scenario in ('legacy-controls', 'foreign-legacy-controls', 'concurrent-legac
         assert (result.returncode == 0) == (scenario == 'legacy-controls'), (scenario, result.stdout, result.stderr)
         commands = [json.loads(line) for line in (root / 'commands.jsonl').read_text().splitlines()]
         assert (['pluginkit', '-r', str(controls)] in commands) == (scenario == 'legacy-controls'), commands
-        assert (root / 'Applications/Acouplet.app/version').read_text() == ('new' if scenario == 'legacy-controls' else 'old')
+        assert (root / 'Applications/Sonoriv.app/version').read_text() == ('new' if scenario == 'legacy-controls' else 'old')
         print(scenario + ': passed')

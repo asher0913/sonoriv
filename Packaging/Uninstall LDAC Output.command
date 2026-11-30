@@ -14,7 +14,7 @@ if /usr/bin/pgrep -f '^/Applications/(Acouplet\.app/Contents/MacOS/Acouplet|XM5 
     exit 1
 fi
 if [ -e "$ldac_driver" ] || [ -L "$ldac_driver" ] || [ -e "$ldac_legacy_driver" ] || [ -L "$ldac_legacy_driver" ]; then
-    ldac_app=/Applications/Acouplet.app
+    ldac_app=/Applications/Sonoriv.app
     ldac_app_identifier=dev.baglayan.Acouplet
     ldac_app_executable=Acouplet
     if [ ! -e "$ldac_app" ] && [ ! -L "$ldac_app" ] && [ ! -e "$ldac_driver" ] && [ ! -L "$ldac_driver" ]; then

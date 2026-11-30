@@ -37,9 +37,9 @@ def inspect_code(path, team=None, executable=True):
     if executable:
         checks['hardened_runtime'] = display == 0 and bool(re.search(r'^CodeDirectory .*flags=.*\b runtime\b', signature, re.MULTILINE | re.VERBOSE))
         checks['debugger_entitlement_absent'] = isinstance(entitlements, dict) and not bool(entitlements.get('com.apple.security.get-task-allow', False))
-        if path.name in ('Acouplet.app', 'Acouplet Battery Publisher', 'Acouplet Status.appex'):
+        if path.name in ('Sonoriv.app', 'Acouplet Battery Publisher', 'Acouplet Status.appex'):
             expected = {}
-            if path.name == 'Acouplet.app':
+            if path.name == 'Sonoriv.app':
                 expected.update({'com.apple.security.device.bluetooth': True, 'com.apple.security.network.client': True})
             elif path.name == 'Acouplet Status.appex':
                 expected['com.apple.security.app-sandbox'] = True
@@ -106,7 +106,7 @@ def inspect_installer(app, team, removal=False):
 
 
 def inspect_package(package, signatures_only=False, dmg=None):
-    app = package / 'Acouplet.app'
+    app = package / 'Sonoriv.app'
     panes = sorted((package / 'PreferencePanes').glob('*.prefPane'))
     _, _, signature = command(['/usr/bin/codesign', '--display', '--verbose=4', str(app)])
     match = re.search(r'^TeamIdentifier=([A-Z0-9]{10})$', signature.decode(errors='replace'), re.MULTILINE)

@@ -2,6 +2,7 @@
 
 ## Upstream application
 
+Sonoriv is based on [Acouplet](https://github.com/baglayan/acouplet) by Meriç Bağlayan.
 Acouplet is built upon [Maadlou/xm5-control-macos](https://github.com/Maadlou/xm5-control-macos),
 Copyright (c) 2026 Mohamed Emad. The MIT license is included in `LICENSE`.
 
@@ -10,7 +11,7 @@ Copyright (c) 2026 Mohamed Emad. The MIT license is included in `LICENSE`.
 Sony product photographs, where included, are © Sony Corporation and are not
 covered by the application's MIT license.
 
-Sony and its product names are trademarks of Sony Corporation. Acouplet is
+Sony and its product names are trademarks of Sony Corporation. Sonoriv is
 an independent project and is not endorsed by Sony or Apple.
 
 ## SonyBridge
@@ -42,13 +43,13 @@ SOFTWARE.
 
 ## Sparkle
 
-Acouplet uses [Sparkle 2.10.0](https://sparkle-project.org),
+Sonoriv uses [Sparkle 2.10.0](https://sparkle-project.org),
 licensed under the MIT license. Its copyright notices, license and bundled
 component notices are included in `Sparkle-LICENSE.txt`.
 
 ## LDAC encoder
 
-Acouplet uses Sony Corporation's LDAC encoder from
+Sonoriv uses Sony Corporation's LDAC encoder from
 [AOSP platform/external/libldac](https://android.googlesource.com/platform/external/libldac/+/eeee1a3f5f8df1282e3a6d297085885fd886737b/),
 revision `eeee1a3f5f8df1282e3a6d297085885fd886737b`,
 Copyright (C) 2003–2017 Sony Corporation, under the Apache License 2.0.

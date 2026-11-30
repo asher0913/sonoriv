@@ -3,10 +3,10 @@
 Use Xcode 27.3 or later for direct releases. The Dynamic Island widget requires
 the macOS 27.3 SDK. Local builds with Xcode 27.0 through 27.2 use the regular
 status flyouts. The app's deployment target is macOS 15.4.
-On a Mac's built-in touchscreen with a Dynamic Island, Acouplet requests a transient Live Activity for
+On a Mac's built-in touchscreen with a Dynamic Island, Sonoriv requests a transient Live Activity for
 headphone events. macOS 27.3 beta 2 accepts the request while a settings window is
 visible, even when another app has focus. With just the menu-bar icon visible,
-macOS declines the request and Acouplet shows the regular flyout.
+macOS declines the request and Sonoriv shows the regular flyout.
 
 Select Xcode under Xcode > Settings > Locations > Command Line Tools before
 running the commands below. To use a side-by-side Xcode for the build and
@@ -33,6 +33,14 @@ DEVELOPER_DIR="$(xcode-select -p)" Packaging/package.sh --local
 Quit the installed app, then open `Install.command` in
 `.build/local-update/Acouplet/`. See that package's README for removal instructions.
 Do not rebuild while installation is running.
+
+Use matching Apple signing teams for Sonoriv and its LDAC output driver. If
+you installed a driver signed by a different team, use that installation's
+removal package before installing the newly signed driver.
+
+**Check for Updates…** opens Sonoriv's GitHub Releases page in source builds.
+To use an independently signed Sparkle feed, set `ACOUPLET_SPARKLE_FEED_URL`
+and `ACOUPLET_SPARKLE_PUBLIC_KEY` in your build configuration.
 
 ## Artwork and build options
 
@@ -71,8 +79,8 @@ python3 Helpers/LDAC/check-aosp-protocol.py
 ```
 
 This downloads hash-verified sources from a pinned AOSP commit and runs the
-original parser and builders against Acouplet's implementation. For accepted
-capability fixtures, it also reports whether Acouplet can frame the received
+original parser and builders against Sonoriv's implementation. For accepted
+capability fixtures, it also reports whether Sonoriv can frame the received
 response, separately from decoding its contents. It requires
 network access and Xcode command-line tools, but does not access Bluetooth.
 
