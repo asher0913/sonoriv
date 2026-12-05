@@ -257,6 +257,12 @@ static BOOL RecoveryChecks(void) {
 }
 
 enum { PCMBlockBytes = LDACBT_ENC_LSU * 8 };
+// A live stream only ends because of a slow link when the headphones stop accepting packets for this long.
+// Shorter stalls drop the audio that could no longer arrive in time and keep the stream open.
+static const double LiveStallLimitSeconds = 4.0;
+// After a stall lowers adaptive quality, wait at least this long before trying a higher bitrate again.
+static const double AdaptiveStallPromotionSeconds = 30.0;
+static const double AdaptiveMaximumPromotionSeconds = 120.0;
 
 typedef struct {
     uint32_t sampleRate;
@@ -385,6 +391,7 @@ static NSUInteger PCMSkipBytes(NSUInteger buffered, NSUInteger reserve, uint64_t
 }
 
 static BOOL ContinuousPCMChecks(void);
+static BOOL StallSkipChecks(void);
 static BOOL PreparedPCMChecks(void);
 static BOOL PreparedPCMStopChecks(void);
 
@@ -506,7 +513,7 @@ static BOOL SelfTest(void) {
     float input[256] = {0};
     float output[256] = {0};
     input[0] = 1; input[1] = -1;
-    BOOL passed = RecoveryChecks() && ContinuousPCMChecks() && PreparedPCMChecks() && PreparedPCMStopChecks() && ConvertPCM((const uint8_t *)input, 0.5, output);
+    BOOL passed = RecoveryChecks() && ContinuousPCMChecks() && StallSkipChecks() && PreparedPCMChecks() && PreparedPCMStopChecks() && ConvertPCM((const uint8_t *)input, 0.5, output);
     passed &= output[0] == 0.5 && output[1] == -0.5 && output[255] == 0;
     const float invalid[] = {NAN, INFINITY, -INFINITY};
     for (NSUInteger sample = 0; sample < 3; sample++) {
@@ -592,6 +599,8 @@ static BOOL SelfTest(void) {
 @property HANDLE_LDAC_BT encoder;
 @property int encoderMTU;
 @property double pcmDeadline;
+@property BOOL pcmCanSkip;
+@property double lastDrainAt;
 @property BOOL stdinEnded;
 @property BOOL stopRequested;
 @property BOOL closeRequested;
@@ -606,6 +615,7 @@ static BOOL SelfTest(void) {
 - (void)pollInput;
 - (void)pollPCM;
 - (BOOL)checkBacklog;
+- (NSUInteger)skipBacklogTo:(NSUInteger)reserve reason:(const char *)reason;
 @end
 
 @implementation DirectMediaProbe
@@ -614,14 +624,43 @@ static BOOL SelfTest(void) {
     free(_pcmRing);
     if (_pcmFD >= 0) close(_pcmFD);
 }
+- (NSUInteger)skipBacklogTo:(NSUInteger)reserve reason:(const char *)reason {
+    if (!self.pcmCanSkip || !self.pcmContinuous || self.pcmComplete || self.failed || self.stopRequested ||
+        self.ratePaused || self.ratePauseRequested || self.rateDrainRequested || self.parkRequested) return 0;
+    NSUInteger bytes = PCMSkipBytes(self.pcmBytes, reserve, UINT64_MAX);
+    if (!bytes) return 0;
+    if (self.pcmSkippedBytes > UINT64_MAX - bytes || self.pcmDiscardedBytes > UINT64_MAX - bytes) {
+        printf("PCM_FAILED reason=discard-counter-overflow\n");
+        self.failed = YES;
+        return 0;
+    }
+    self.pcmHead = (self.pcmHead + bytes) % self.profile.capacityBytes;
+    self.pcmBytes -= bytes;
+    self.pcmSkippedBytes += bytes;
+    self.pcmDiscardedBytes += bytes;
+    printf("PCM_SKIP reason=%s frames=%lu totalSkippedFrames=%llu bufferedFrames=%lu sinceLastDrain=%.6f\n",
+           reason, bytes / 8, self.pcmSkippedBytes / 8, self.pcmBytes / 8,
+           self.lastDrainAt > 0 ? MonotonicTime() - self.lastDrainAt : -1);
+    return bytes / 8;
+}
 - (BOOL)checkBacklog {
-    BOOL stopped = MonotonicTime() >= self.pcmDeadline;
-    if (stopped && !self.failed) {
-        printf("PCM_FAILED reason=persistent-degradation cause=backlog-limit bufferedFrames=%lu deadlineOverrun=%.6f\n",
-               self.pcmBytes / 8, MonotonicTime() - self.pcmDeadline);
+    double now = MonotonicTime();
+    if (now < self.pcmDeadline) return NO;
+    // The Bluetooth link fell behind. While the headphones still accept packets, drop the audio that can no longer
+    // arrive in time instead of tearing down the stream, which would take seconds to rebuild.
+    if (self.pcmCanSkip && self.lastDrainAt > 0 && now - self.lastDrainAt < LiveStallLimitSeconds) {
+        NSUInteger frames = [self skipBacklogTo:self.pcmReserveBytes reason:"backlog"];
+        if (self.failed) return YES;
+        self.pcmDeadline = frames ? self.pcmDeadline + (double)frames / self.profile.sampleRate : now + 0.05;
+        return NO;
+    }
+    if (!self.failed) {
+        printf("PCM_FAILED reason=persistent-degradation cause=%s bufferedFrames=%lu deadlineOverrun=%.6f sinceLastDrain=%.6f\n",
+               self.pcmCanSkip ? "stalled" : "backlog-limit", self.pcmBytes / 8, now - self.pcmDeadline,
+               self.lastDrainAt > 0 ? now - self.lastDrainAt : -1);
         self.failed = YES;
     }
-    return stopped;
+    return YES;
 }
 - (void)pollPCM {
     if (!self.pcmActive || self.pcmEnded || (self.failed && !self.pcmComplete)) return;
@@ -635,6 +674,12 @@ static BOOL SelfTest(void) {
             self.pcmDiscardedBytes += bytes;
         }
         NSUInteger available = self.profile.capacityBytes - self.pcmBytes;
+        if (!available && !discarding && self.pcmCanSkip) {
+            // Keep reading so that system audio capture never stalls behind a slow Bluetooth link.
+            [self skipBacklogTo:self.pcmReserveBytes reason:"ring-full"];
+            if (self.failed) return;
+            available = self.profile.capacityBytes - self.pcmBytes;
+        }
         if (!available && !discarding) return;
         NSUInteger tail = (self.pcmHead + self.pcmBytes) % self.profile.capacityBytes;
         NSUInteger maximum = MIN(available, self.profile.capacityBytes - tail);
@@ -762,6 +807,61 @@ static BOOL ContinuousPCMChecks(void) {
     close(descriptors[1]);
     [probe pollPCM];
     passed &= probe.pcmEnded && !probe.failed;
+    return passed;
+}
+
+static BOOL StallSkipChecks(void) {
+    LDACProfile profile;
+    if (!SelectProfile(44100, @"high", &profile)) return NO;
+    int descriptors[2];
+    if (pipe(descriptors) != 0) return NO;
+    DirectMediaProbe *probe = [DirectMediaProbe new];
+    probe.pcmFD = descriptors[0];
+    probe.profile = profile;
+    probe.pcmRing = calloc(1, profile.capacityBytes);
+    if (!probe.pcmRing || fcntl(probe.pcmFD, F_SETFL, O_NONBLOCK) != 0) {
+        close(descriptors[1]);
+        return NO;
+    }
+    for (NSUInteger byte = 0; byte < profile.capacityBytes; byte++) probe.pcmRing[byte] = (uint8_t)(byte % 251);
+    probe.pcmBytes = profile.capacityBytes;
+    probe.pcmReserveBytes = profile.prefillBytes;
+    probe.pcmContinuous = probe.pcmActive = probe.pcmStarted = YES;
+    uint8_t input[PCMBlockBytes] = {0};
+    BOOL passed = write(descriptors[1], input, sizeof(input)) == sizeof(input);
+    // Without live pacing a full ring waits, as before.
+    [probe pollPCM];
+    passed &= !probe.failed && probe.pcmReadBytes == 0 && !probe.pcmSkippedBytes;
+    // During live streaming a full ring drops its oldest audio, keeps the newest reserve and keeps reading.
+    probe.pcmCanSkip = YES;
+    probe.lastDrainAt = MonotonicTime();
+    [probe pollPCM];
+    NSUInteger skipped = profile.capacityBytes - profile.prefillBytes - (profile.capacityBytes - profile.prefillBytes) % PCMBlockBytes;
+    passed &= !probe.failed && probe.pcmSkippedBytes == skipped && probe.pcmReadBytes == sizeof(input);
+    passed &= probe.pcmBytes == profile.capacityBytes - skipped + sizeof(input) && probe.pcmHead == skipped;
+    passed &= probe.pcmRing[probe.pcmHead] == (uint8_t)(skipped % 251);
+    // A late link drops audio and moves the timeline instead of failing while packets still drain.
+    probe.pcmBytes = profile.prefillBytes + PCMBlockBytes * 4;
+    double now = MonotonicTime();
+    probe.pcmDeadline = now - 0.01;
+    passed &= ![probe checkBacklog] && !probe.failed && probe.pcmBytes == profile.prefillBytes;
+    passed &= probe.pcmDeadline > now - 0.01 && probe.pcmSkippedBytes == skipped + PCMBlockBytes * 4;
+    probe.pcmDeadline = MonotonicTime() - 0.01;
+    passed &= ![probe checkBacklog] && !probe.failed && probe.pcmDeadline > MonotonicTime();
+    // Rate changes and parking never drop audio.
+    probe.pcmBytes = profile.capacityBytes;
+    probe.rateDrainRequested = YES;
+    passed &= [probe skipBacklogTo:probe.pcmReserveBytes reason:"test"] == 0;
+    probe.rateDrainRequested = NO;
+    probe.parkRequested = YES;
+    passed &= [probe skipBacklogTo:probe.pcmReserveBytes reason:"test"] == 0;
+    probe.parkRequested = NO;
+    // A link that accepts nothing for the stall limit still ends the stream so that it can reconnect.
+    probe.lastDrainAt = MonotonicTime() - LiveStallLimitSeconds - 0.01;
+    probe.pcmDeadline = MonotonicTime() - 0.01;
+    passed &= [probe checkBacklog] && probe.failed;
+    probe.pcmComplete = YES;
+    close(descriptors[1]);
     return passed;
 }
 
@@ -1080,6 +1180,7 @@ static BOOL FeedLive(DirectMediaProbe *probe, CBL2CAPChannel *owned, double gain
     BOOL adaptiveEnabled = profile.adaptive;
     BOOL adaptiveSourceReady = YES;
     uint64_t adaptiveSkippedBytes = probe.pcmSkippedBytes;
+    double adaptivePromotionSeconds = adaptivePolicy.promotionSeconds;
     int result = 5;
     int fd = owned.socketFD;
     NSData *native = [probe.output propertyForKey:(__bridge NSString *)kCFStreamPropertySocketNativeHandle];
@@ -1154,6 +1255,7 @@ static BOOL FeedLive(DirectMediaProbe *probe, CBL2CAPChannel *owned, double gain
         started = MonotonicTime();
         double backlogLimit = (double)(profile.capacityBytes - probe.pcmBytes) / (profile.sampleRate * 8);
         probe.pcmDeadline = started + backlogLimit;
+        probe.lastDrainAt = started;
         double deadline = continuous ? INFINITY : started + seconds + 1;
         double nextProgress = started + 1;
         NSUInteger intervalPackets = 0, intervalWaits = 0;
@@ -1166,6 +1268,7 @@ static BOOL FeedLive(DirectMediaProbe *probe, CBL2CAPChannel *owned, double gain
         printf("LIVE_BEGIN gain=%.17g seconds=%u targetSamples=%llu bufferedFrames=%lu reserveFrames=%lu\n",
                gain, seconds, targetSamples, probe.pcmBytes / 8, probe.pcmReserveBytes / 8);
         SenderTiming timing = NewSenderTiming();
+        probe.pcmCanSkip = continuous;
         while (YES) {
             RecordSenderStage(&timing, SenderControl);
             PollLiveControls(probe);
@@ -1208,6 +1311,7 @@ static BOOL FeedLive(DirectMediaProbe *probe, CBL2CAPChannel *owned, double gain
                 profile = probe.profile;
                 transmittedFormat = (LDACFrameFormat){profile.frameBytes, profile.bitrateKbps};
                 adaptivePolicy = LDACAdaptivePolicyInit();
+                adaptivePolicy.promotionSeconds = adaptivePromotionSeconds;
                 adaptiveEnabled = profile.adaptive;
                 adaptiveSourceReady = YES;
                 probe.pcmReserveBytes = MIN(profile.capacityBytes, MAX(profile.prefillBytes, (probe.pcmBytes / PCMBlockBytes) * PCMBlockBytes));
@@ -1222,6 +1326,7 @@ static BOOL FeedLive(DirectMediaProbe *probe, CBL2CAPChannel *owned, double gain
                 recovery = (RecoveryState){0};
                 backlogLimit = (double)(profile.capacityBytes - probe.pcmBytes) / (profile.sampleRate * 8);
                 probe.pcmDeadline = started + backlogLimit;
+                probe.lastDrainAt = started;
                 if (probe.gainRampRemaining) probe.gainRampRemaining = profile.gainRampFrames;
                 timing = NewSenderTiming();
                 rateChanged = YES;
@@ -1242,7 +1347,7 @@ static BOOL FeedLive(DirectMediaProbe *probe, CBL2CAPChannel *owned, double gain
                 printf("ENCODER_FAILED reason=sample-counter-overflow\n");
                 break;
             }
-            double due = PacketDue(started, generatedSamples, profile);
+            double due = PacketDue(started, generatedSamples + probe.pcmSkippedBytes / 8, profile);
             if (continuous && !finishing) {
                 RecordSenderStage(&timing, SenderPCM);
                 [probe pollPCM];
@@ -1482,7 +1587,7 @@ static BOOL FeedLive(DirectMediaProbe *probe, CBL2CAPChannel *owned, double gain
                            wakeGap, drainPolls, maximumSchedulerGap, maximumPollDuration);
                     if (event.data == baseline) drained = YES;
                 }
-                double drainLimit = continuous ? (double)profile.capacityBytes / (profile.sampleRate * 8) : 0.25;
+                double drainLimit = continuous ? LiveStallLimitSeconds : 0.25;
                 if (drainDuration >= drainLimit || now >= deadline) {
                     limitStopped = YES;
                     printf("DRAIN_LIMIT packet=%lu elapsed=%.6f duration=%.6f limit=%.3f lastPoll=%.6f wakeGap=%.6f pollDuration=%.6f count=%d flags=%04X data=%ld\n",
@@ -1506,7 +1611,8 @@ static BOOL FeedLive(DirectMediaProbe *probe, CBL2CAPChannel *owned, double gain
                 timing = NewSenderTiming();
                 drainedPackets++;
                 drainedSamples = sentSamples;
-                probe.pcmDeadline = PacketDue(started, drainedSamples, profile) + backlogLimit;
+                probe.pcmDeadline = PacketDue(started, drainedSamples + probe.pcmSkippedBytes / 8, profile) + backlogLimit;
+                probe.lastDrainAt = now;
                 if (returningFromPark) {
                     printf("PARK_LIVE CID=%04X rate=%u packets=%lu\n", owned.cid, profile.sampleRate, drainedPackets);
                     rateChanged = returningFromPark = NO;
@@ -1539,6 +1645,16 @@ static BOOL FeedLive(DirectMediaProbe *probe, CBL2CAPChannel *owned, double gain
                 }
                 if (probe.pendingQuality && !finishing && !probe.stopRequested)
                     ApplyLiveQuality(probe, &profile, &adaptivePolicy, &adaptiveEnabled);
+                if (adaptiveEnabled && !finishing && !probe.stopRequested && adaptiveSkippedBytes != probe.pcmSkippedBytes) {
+                    adaptivePromotionSeconds = adaptivePromotionSeconds < AdaptiveStallPromotionSeconds ? AdaptiveStallPromotionSeconds :
+                        fmin(AdaptiveMaximumPromotionSeconds, adaptivePromotionSeconds * 2);
+                    adaptivePolicy = LDACAdaptivePolicyInit();
+                    adaptivePolicy.promotionSeconds = adaptivePromotionSeconds;
+                    if (ldacBT_alter_eqmid_priority(probe.encoder, LDACBT_EQMID_INC_CONNECTION) == 0)
+                        printf("ADAPTIVE_TARGET packet=%lu priority=%d eqmid=%d reason=stall skippedFrames=%llu nextPromotion=%.0f\n",
+                               sentPackets - 1, LDACBT_EQMID_INC_CONNECTION, ldacBT_get_eqmid(probe.encoder),
+                               (probe.pcmSkippedBytes - adaptiveSkippedBytes) / 8, adaptivePromotionSeconds);
+                }
                 if (adaptiveEnabled && !finishing && !probe.stopRequested) {
                     int priority = LDACAdaptivePolicyObserve(&adaptivePolicy, ldacBT_get_eqmid(probe.encoder),
                         (double)packetSamples / profile.sampleRate, now - beforeSend, maximumSchedulerGap,
@@ -1563,6 +1679,7 @@ static BOOL FeedLive(DirectMediaProbe *probe, CBL2CAPChannel *owned, double gain
             ((probe.ratePaused || probe.parkRequested) && probe.stopRequested || generatedSamples == sentSamples) && drainedPackets == sentPackets)
             result = 0;
     } while (NO);
+    probe.pcmCanSkip = NO;
     probe.pcmComplete = YES;
     if (started) {
         double postroll = fmin(continuous ? INFINITY : started + seconds + 1, MonotonicTime() + 0.5);

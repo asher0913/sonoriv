@@ -1544,6 +1544,9 @@ final class LDACController: ObservableObject {
         readinessTask = Task { [weak self] in
             guard let self else { return }
             let deadline = Date().addingTimeInterval(30)
+            // The first seconds of a high-bitrate stream can starve the headphone control channel. Reopen the
+            // controls when they drop instead of waiting out the deadline after one unanswered command.
+            var lastControlReopen = Date()
             var previousStatus = ""
             var isRebinding = rebinding
             var boundControls = false
@@ -1563,6 +1566,14 @@ final class LDACController: ObservableObject {
                     if self.hasOtherMusicSource {
                         self.suspend(restoreAudio: false, reason: "another headphone music source is active")
                         return
+                    }
+                    if let headphones = self.headphones, !headphones.isReady,
+                       headphones.linkState != .opening, headphones.linkState != .handshaking,
+                       Date().timeIntervalSince(lastControlReopen) >= 3,
+                       IOBluetoothDevice(addressString: address)?.isClassicConnected() == true {
+                        lastControlReopen = Date()
+                        self.record("controls-reopen", reason: self.musicControlStatus)
+                        headphones.refresh()
                     }
                     if boundControls, !self.bindingIsCurrent {
                         self.rebindControls()

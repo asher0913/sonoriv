@@ -251,6 +251,46 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertNil(parse("activeFormat: sampleRate: 0 kHz"))
         XCTAssertNil(parse("activeFormat: sampleRate: 99999999999999999999999 Hz"))
     }
+
+    func testAppleMusicRateReportSeparatesPlayingAndPreparedQueues() throws {
+        // Lines as logged by Music on macOS 27.2 when playback starts: the playing queue, then the next track's queue.
+        let playing = "<<<< FAQ >>>> subaq_performStartupSync: [0x7ab77fbc00:0x7ab518c000] RP/HZ.03 AudioQueueGetCurrentTime -> timeStamp { mFlags 0x7, mSampleTime -474 (-0.011 seconds), faq->srcASBD->mSampleRate 96000, mHostTime 265144447338 (11047.685 seconds) }"
+        let prepared = "<<<< FAQ >>>> subaq_performStartupSync: [0x7ab77fb000:0x7ab518ca80] RP/HZ.2.03 AudioQueueGetCurrentTime -> timeStamp { mFlags 0x7, mSampleTime -4933673 (-111.875 seconds), faq->srcASBD->mSampleRate 44100, mHostTime 265145832596 (11047.743 seconds) }"
+        let resumed = "<<<< FAQ >>>> subaq_performStartupSync: [0x7ab8089c00:0x7ab518ce00] RP/HZ.07 AudioQueueGetCurrentTime -> timeStamp { mFlags 0x7, mSampleTime 112653 (2.554 seconds), faq->srcASBD->mSampleRate 48000, mHostTime 1 (1.000 seconds) }"
+        let current = try XCTUnwrap(LDACAppleMusicRateMonitor.report(in: playing))
+        XCTAssertEqual(current, AppleMusicRateReport(rate: 96000, queue: "[0x7ab77fbc00:0x7ab518c000]", lead: 0.011))
+        let next = try XCTUnwrap(LDACAppleMusicRateMonitor.report(in: prepared))
+        XCTAssertEqual(next.rate, 44100)
+        XCTAssertEqual(next.queue, "[0x7ab77fb000:0x7ab518ca80]")
+        XCTAssertEqual(next.lead, 111.875, accuracy: 0.0001)
+        XCTAssertEqual(LDACAppleMusicRateMonitor.report(in: resumed)?.lead, 0)
+        XCTAssertEqual(LDACAppleMusicRateMonitor.report(in: "activeFormat: sampleRate: 88 kHz"),
+                       AppleMusicRateReport(rate: 88200, queue: nil, lead: 0))
+
+        var schedule = AppleMusicRateSchedule()
+        XCTAssertEqual(schedule.receive(current, at: 100), .apply(96000))
+        XCTAssertEqual(schedule.receive(next, at: 100.05), .schedule(44100, after: next.lead))
+        XCTAssertNil(schedule.fire(at: 150), "The next track's rate must not apply while the current track plays.")
+        XCTAssertEqual(schedule.receive(current, at: 160), .apply(96000), "Resuming the playing queue keeps the next track pending.")
+        XCTAssertNotNil(schedule.pending)
+        XCTAssertEqual(schedule.fire(at: 100.05 + next.lead), 44100)
+        XCTAssertNil(schedule.pending)
+
+        XCTAssertEqual(schedule.receive(next, at: 300), .schedule(44100, after: next.lead))
+        XCTAssertEqual(schedule.receive(AppleMusicRateReport(rate: 44100, queue: next.queue, lead: 0), at: 411), .apply(44100))
+        XCTAssertNil(schedule.pending, "A prepared queue that starts on its own completes the scheduled switch.")
+
+        XCTAssertEqual(schedule.receive(next, at: 500), .schedule(44100, after: next.lead))
+        XCTAssertNil(schedule.trackChanged(at: 501), "The new track's own prepared queue survives its change notification.")
+        XCTAssertNotNil(schedule.pending)
+        XCTAssertEqual(schedule.trackChanged(at: 609), 44100)
+        _ = schedule.receive(next, at: 700)
+        XCTAssertNil(schedule.trackChanged(at: 720), "Skipping to another track discards the queue prepared for the old one.")
+        XCTAssertNil(schedule.pending)
+        _ = schedule.receive(next, at: 800)
+        schedule.cancel()
+        XCTAssertNil(schedule.fire(at: 1000))
+    }
     #endif
 
     @MainActor
